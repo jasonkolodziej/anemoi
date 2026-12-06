@@ -402,6 +402,25 @@ def _require_grib2_host(url: str) -> None:
         raise ValueError(f"refusing to fetch GRIB2 from {url!r}: not an allowed https host")
 
 
+_MAX_GRIB2_REDIRECTS = 5
+
+
+def _get_grib2(http: Any, url: str, *, timeout: float, headers: dict | None = None) -> Any:
+    """GET ``url`` following redirects by hand, each hop checked against
+    :data:`GRIB2_HOSTS` -- ``requests`` would otherwise follow a redirect from
+    an allowed host to anywhere, internal addresses included."""
+    from urllib.parse import urljoin  # noqa: PLC0415
+
+    for _ in range(_MAX_GRIB2_REDIRECTS + 1):
+        _require_grib2_host(url)
+        resp = http.get(url, headers=headers, timeout=timeout, allow_redirects=False)
+        location = resp.headers.get("Location") if 300 <= resp.status_code < 400 else None
+        if location is None:
+            return resp
+        url = urljoin(url, location)
+    raise ValueError(f"too many redirects fetching GRIB2 (last {url!r})")
+
+
 def fetch_grib2_messages(
     url: str,
     targets: Sequence[tuple[str, str, Any]],
@@ -421,7 +440,7 @@ def fetch_grib2_messages(
 
     http = session if session is not None else requests
 
-    idx_resp = http.get(f"{url}.idx", timeout=timeout)
+    idx_resp = _get_grib2(http, f"{url}.idx", timeout=timeout)
     idx_resp.raise_for_status()
     byte_ranges = _parse_grib2_index(idx_resp.text)
 
@@ -431,7 +450,7 @@ def fetch_grib2_messages(
         if start is None:
             raise KeyError(f"{short_name}:{level_label} not found in {url}.idx")
         range_header = f"bytes={start}-{end - 1}" if end is not None else f"bytes={start}-"
-        resp = http.get(url, headers={"Range": range_header}, timeout=timeout)
+        resp = _get_grib2(http, url, headers={"Range": range_header}, timeout=timeout)
         resp.raise_for_status()
 
         with tempfile.NamedTemporaryFile(suffix=".grib2") as tmp:

@@ -378,3 +378,49 @@ def test_gfs_url_is_an_allowed_grib2_host():
 
     url = gfs_url(datetime(2026, 9, 1, 6, tzinfo=UTC), lead_hours=6)
     assert urlsplit(url).hostname in GRIB2_HOSTS
+
+
+class _Resp:
+    def __init__(self, status, location=None):
+        self.status_code = status
+        self.headers = {"Location": location} if location else {}
+
+
+def test_grib2_redirects_are_followed_only_to_allowed_hosts():
+    """requests would follow a redirect from an allowed host anywhere; each
+    hop is checked instead, and a disallowed target is never requested."""
+    from anemoi.data.real_gridded import _get_grib2
+
+    start = "https://data.ecmwf.int/forecasts/x.grib2"
+
+    class _Redirecting:
+        def __init__(self, to):
+            self.to, self.urls = to, []
+
+        def get(self, url, **kwargs):
+            assert kwargs.get("allow_redirects") is False
+            self.urls.append(url)
+            return _Resp(302, self.to) if len(self.urls) == 1 else _Resp(200)
+
+    bad = _Redirecting("http://169.254.169.254/latest/meta-data")
+    with pytest.raises(ValueError, match="not an allowed https host"):
+        _get_grib2(bad, start, timeout=1)
+    assert bad.urls == [start]
+
+    mirror = "https://ecmwf-forecasts.s3.eu-central-1.amazonaws.com/x.grib2"
+    good = _Redirecting(mirror)
+    assert _get_grib2(good, start, timeout=1).status_code == 200
+    assert good.urls == [start, mirror]
+
+
+def test_grib2_redirect_loops_stop():
+    from anemoi.data.real_gridded import _get_grib2
+
+    url = "https://data.ecmwf.int/x.grib2"
+
+    class _Loop:
+        def get(self, u, **kwargs):
+            return _Resp(301, url)
+
+    with pytest.raises(ValueError, match="too many redirects"):
+        _get_grib2(_Loop(), url, timeout=1)

@@ -42,6 +42,7 @@ from __future__ import annotations
 import gzip
 import io
 import os
+import ssl
 from dataclasses import dataclass
 from datetime import date
 from ftplib import FTP, FTP_TLS, error_perm
@@ -117,9 +118,13 @@ def _bytemap_path(satellite: str, valid_date: date) -> str:
 
 def _connect() -> FTP:
     """An explicit-TLS (FTPS) session, so the RSS credentials never cross the
-    network in clear text. Plain FTP only when the server refuses TLS and
-    ``RSS_FTP_ALLOW_PLAINTEXT=1`` says that's acceptable."""
-    ftp = FTP_TLS(_RSS_FTP_HOST, timeout=_TIMEOUT_S)
+    network in clear text. The server's certificate and hostname are
+    verified (``ssl.create_default_context()``; ftplib's own default context
+    checks neither), so a man in the middle can't pose as RSS. Plain FTP only
+    when the server refuses ``AUTH TLS`` and ``RSS_FTP_ALLOW_PLAINTEXT=1``
+    says that's acceptable -- a certificate that fails verification is an
+    error, never a reason to fall back."""
+    ftp = FTP_TLS(_RSS_FTP_HOST, timeout=_TIMEOUT_S, context=ssl.create_default_context())
     try:
         ftp.auth()
     except error_perm as exc:

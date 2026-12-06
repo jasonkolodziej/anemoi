@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import gzip
 import os
+import ssl
 from datetime import date
 
 import numpy as np
@@ -159,14 +160,19 @@ class _FakeFTP:
     """Stands in for ftplib's FTP/FTP_TLS; records what the fetch did."""
 
     refuse_tls = False
+    bad_certificate = False
     log: list = []
+    context = None
 
-    def __init__(self, host, timeout=None):
+    def __init__(self, host, timeout=None, context=None):
         self.log.append(("connect", type(self).__name__))
+        type(self).context = context
 
     def auth(self):
         from ftplib import error_perm
 
+        if self.bad_certificate:
+            raise ssl.SSLCertVerificationError("certificate verify failed")
         if self.refuse_tls:
             raise error_perm("500 AUTH not understood")
         self.log.append(("auth",))
@@ -201,6 +207,7 @@ def fake_ftp(monkeypatch):
 
     _FakeFTP.log = []
     _FakeFTP.refuse_tls = False
+    _FakeFTP.bad_certificate = False
     monkeypatch.setattr(rm, "FTP_TLS", _FakeTLS)
     monkeypatch.setattr(rm, "FTP", _FakePlain)
     monkeypatch.delenv(rm.ALLOW_PLAINTEXT_ENV, raising=False)
@@ -224,3 +231,24 @@ def test_a_server_refusing_tls_is_an_error_unless_plaintext_is_allowed(fake_ftp,
     _FakeFTP.log = []
     assert fake_ftp.fetch_ssmis_daily_bytemap("f17", date(2026, 9, 1), creds) == b"data"
     assert ("connect", "_FakePlain") in _FakeFTP.log
+
+
+def test_tls_verifies_the_server_certificate_and_hostname(fake_ftp):
+    """ftplib's default context checks neither, so without this a man in the
+    middle could pose as RSS and read the password despite AUTH TLS."""
+    creds = fake_ftp.RSSFtpCredentials(username="u", password="p")
+    fake_ftp.fetch_ssmis_daily_bytemap("f17", date(2026, 9, 1), creds)
+    ctx = _FakeTLS.context
+    assert isinstance(ctx, ssl.SSLContext)
+    assert ctx.verify_mode == ssl.CERT_REQUIRED
+    assert ctx.check_hostname is True
+
+
+def test_a_bad_certificate_never_falls_back_to_plain_ftp(fake_ftp, monkeypatch):
+    monkeypatch.setenv(fake_ftp.ALLOW_PLAINTEXT_ENV, "1")  # even with the opt-in
+    _FakeFTP.bad_certificate = True
+    creds = fake_ftp.RSSFtpCredentials(username="u", password="p")
+    with pytest.raises((ssl.SSLError, MicrowaveFetchError)):
+        fake_ftp.fetch_ssmis_daily_bytemap("f17", date(2026, 9, 1), creds)
+    assert ("connect", "_FakePlain") not in _FakeFTP.log
+    assert ("login", "u") not in _FakeFTP.log
