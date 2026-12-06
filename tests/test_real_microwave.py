@@ -153,3 +153,74 @@ def test_fetch_and_decode_reads_a_real_recent_ssmis_file():
     # Real global ocean wind speed climatology -- not exact, just physically sane.
     assert valid.size > 0
     assert 0.0 <= valid.mean() <= 20.0
+
+
+class _FakeFTP:
+    """Stands in for ftplib's FTP/FTP_TLS; records what the fetch did."""
+
+    refuse_tls = False
+    log: list = []
+
+    def __init__(self, host, timeout=None):
+        self.log.append(("connect", type(self).__name__))
+
+    def auth(self):
+        from ftplib import error_perm
+
+        if self.refuse_tls:
+            raise error_perm("500 AUTH not understood")
+        self.log.append(("auth",))
+
+    def login(self, user, passwd):
+        self.log.append(("login", user))
+
+    def prot_p(self):
+        self.log.append(("prot_p",))
+
+    def retrbinary(self, cmd, callback):
+        callback(b"data")
+
+    def quit(self):
+        pass
+
+    def close(self):
+        pass
+
+
+class _FakeTLS(_FakeFTP):
+    pass
+
+
+class _FakePlain(_FakeFTP):
+    pass
+
+
+@pytest.fixture
+def fake_ftp(monkeypatch):
+    import anemoi.data.real_microwave as rm
+
+    _FakeFTP.log = []
+    _FakeFTP.refuse_tls = False
+    monkeypatch.setattr(rm, "FTP_TLS", _FakeTLS)
+    monkeypatch.setattr(rm, "FTP", _FakePlain)
+    monkeypatch.delenv(rm.ALLOW_PLAINTEXT_ENV, raising=False)
+    return rm
+
+
+def test_the_fetch_logs_in_over_tls_and_encrypts_the_data_channel(fake_ftp):
+    creds = fake_ftp.RSSFtpCredentials(username="u", password="p")
+    assert fake_ftp.fetch_ssmis_daily_bytemap("f17", date(2026, 9, 1), creds) == b"data"
+    assert _FakeFTP.log == [("connect", "_FakeTLS"), ("auth",), ("login", "u"), ("prot_p",)]
+
+
+def test_a_server_refusing_tls_is_an_error_unless_plaintext_is_allowed(fake_ftp, monkeypatch):
+    _FakeFTP.refuse_tls = True
+    creds = fake_ftp.RSSFtpCredentials(username="u", password="p")
+    with pytest.raises(MicrowaveFetchError, match="refused TLS"):
+        fake_ftp.fetch_ssmis_daily_bytemap("f17", date(2026, 9, 1), creds)
+    assert ("login", "u") not in _FakeFTP.log  # the password was never sent
+
+    monkeypatch.setenv(fake_ftp.ALLOW_PLAINTEXT_ENV, "1")
+    _FakeFTP.log = []
+    assert fake_ftp.fetch_ssmis_daily_bytemap("f17", date(2026, 9, 1), creds) == b"data"
+    assert ("connect", "_FakePlain") in _FakeFTP.log

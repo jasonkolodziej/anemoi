@@ -953,6 +953,20 @@ Phase 1 of docs/multi_basin.md after its first training run (decision 57), track
 
 **Enforced by** `tests/test_atcf_archive.py` (newest b-deck per storm, name, invests and unreadable files skipped), `tests/test_api_real_state.py` (a dropped storm is listed from the archive as ended with its cycles, a live storm wins, HURDAT2 storms keep their source, no store means no error), `console/e2e/storm-list-sections.spec.ts` (the two sections, the archived badge, the empty state).
 
+### 70. The container trusts only the Worker's token on internal routes — *api, security*
+
+**Reported by a static scan** (Corgea, 2026-12-06): `/internal/*` and the monitoring and retraining routes had no authentication of their own in the container. They relied on the Worker in front never forwarding an internal path. One forwarding mistake would have exposed routes that write cycles and archive data.
+
+**Decided.**
+- The Worker starts the container with `ANEMOI_INTERNAL_TOKEN` set to its `INTERNAL_PROXY_SECRET`. It adds `X-Anemoi-Internal-Token` to everything it forwards, from the public fetch and from the cycle Workflow, after dropping any copy the caller sent (`containerAuth.ts`).
+- `/internal/*` and the debug route accept only that token, and answer 404 without it. With the real state and no token configured, they refuse with 403 instead of staying open.
+- The other `/v1` routes accept the token or `X-Anemoi-Api-Key` whenever either is configured. With neither configured, local development is unchanged.
+- Every secret comparison is constant time: `hmac.compare_digest` in the container, an XOR loop in the Worker.
+
+**Left as is.** `/v1/monitoring/skew` stays public at the Worker, because the public storm page reads it. Drift, calibration and retraining still need a signed-in console user there (`routing.ts`).
+
+**Enforced by** `tests/test_api_auth.py` and `docker/api/test/containerAuth.test.ts`.
+
 ---
 
 ## Implementation → rebrand

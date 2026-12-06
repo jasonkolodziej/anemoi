@@ -324,6 +324,15 @@ creation for console to attach one itself (see `src/auth.ts`,
 `src/index.ts`'s `resolveUserId`). Generate it once with something like
 `openssl rand -base64 32` and set the same value in both places.
 
+The same secret is how the container trusts this Worker. It starts the
+container with `ANEMOI_INTERNAL_TOKEN` set to it, and adds
+`X-Anemoi-Internal-Token` to every request it forwards (the public fetch and
+the cycle Workflow alike), dropping any copy a caller sent
+(`src/containerAuth.ts`). The container's `/internal/*` routes accept nothing
+else, so a real-state container without the secret refuses them with 403 and
+cycles don't run. Both comparisons, here and in the container, are constant
+time.
+
 Optional: `ANEMOI_OPERATOR_USER_IDS` (comma-separated console user ids)
 lets those users re-run a cycle that already exists, with `"replace": true`
 (#212, `src/anemoi/api/cycle_policy.py`). Unset, nobody can -- a cycle,

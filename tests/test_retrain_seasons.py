@@ -347,6 +347,7 @@ def test_the_internal_route_runs_a_bounded_pass(tmp_path, monkeypatch):
     fix = f"20260901, 0000,  , TS, 20.0N,  60.0W,  40, 1005, {radii},"
     hurdat2.write_text(f"AL012026, T, 1,\n{fix}\n")
     monkeypatch.setenv("ANEMOI_API_REAL_STATE", "1")
+    monkeypatch.setenv("ANEMOI_INTERNAL_TOKEN", "tok")
     monkeypatch.setattr("anemoi.data.live_atcf.fetch_live_tracks", lambda: [])
     state = real_state.RealState(
         hurdat2_path=str(hurdat2), registry_root=str(tmp_path / "r"),
@@ -362,6 +363,8 @@ def test_the_internal_route_runs_a_bounded_pass(tmp_path, monkeypatch):
     monkeypatch.setattr(real_state, "_REAL_STATE", state)
     from anemoi.api.main import app
 
-    r = TestClient(app).post("/v1/internal/skew-audit?max_records=4")
+    r = TestClient(app).post(
+        "/v1/internal/skew-audit?max_records=4", headers={"X-Anemoi-Internal-Token": "tok"},
+    )
     assert r.status_code == 200 and r.json()["n_samples_added"] == 3
     assert calls == [4]

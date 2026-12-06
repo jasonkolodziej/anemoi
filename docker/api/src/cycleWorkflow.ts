@@ -18,6 +18,7 @@
  * firing can't start a second run of the same cycle.
  */
 import { getContainer } from '@cloudflare/containers';
+import { withInternalToken } from './containerAuth';
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { type ContainerFetch, putCycleResult, refreshStormSnapshot } from './readCache';
 import { RUN_SOURCE_HEADER, classifyCycleResponse } from './routing';
@@ -58,7 +59,10 @@ const LIGHT_STEP = {
 export class CycleWorkflow extends WorkflowEntrypoint<Env, CycleParams> {
 	async run(event: Readonly<WorkflowEvent<CycleParams>>, step: WorkflowStep) {
 		const { cycleLabel } = event.payload;
-		const fetchContainer: ContainerFetch = (req) => getContainer(this.env.ANEMOI_REAL_API).fetch(req);
+		// Every call carries the container's internal token: /v1/internal/*
+		// accepts nothing else (`anemoi.api.deps.require_internal_caller`).
+		const fetchContainer: ContainerFetch = (req) =>
+			getContainer(this.env.ANEMOI_REAL_API).fetch(withInternalToken(req, (this.env as Env & { INTERNAL_PROXY_SECRET?: string }).INTERNAL_PROXY_SECRET ?? ''));
 		// Logged only from inside step bodies: the Workflows runtime re-runs
 		// `run` from the top on every resume, replaying finished steps from
 		// their stored results, so a log line outside a step would repeat

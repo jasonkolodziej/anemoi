@@ -36,8 +36,23 @@ exposes those as a sibling `products` field rather than folding them in, so
 
 ## Authentication and versioning
 
-A single static header, `X-Anemoi-Api-Key`, checked only when
-`ANEMOI_API_KEY` is set — disabled by default for local development. `/v1` is
+Two credentials, both compared in constant time (`hmac.compare_digest`):
+
+- `X-Anemoi-Api-Key`, checked against `ANEMOI_API_KEY` when that is set.
+- `X-Anemoi-Internal-Token`, checked against `ANEMOI_INTERNAL_TOKEN`. In the
+  deployment the Worker sets this to its `INTERNAL_PROXY_SECRET` and adds the
+  header to every request it forwards to the container, after dropping any
+  copy the caller sent (`docker/api/src/containerAuth.ts`).
+
+With neither variable set every route is open, for local development. Once
+either is set, `/v1/storms`, `/v1/monitoring` and `/v1/retraining` accept
+either header. `/internal/*` (and `/debug/last-deterministic-error` under
+`ANEMOI_API_DEBUG`) accepts only the internal token, and answers 404 without
+it. With the real state (`ANEMOI_API_REAL_STATE`) and no token set, those
+routes refuse with 403 rather than open: they write cycles and archive data.
+Which public routes need a signed-in console user is the Worker's decision
+(`routing.ts`); `/v1/monitoring/skew` stays public because the storm page
+reads it. `/v1` is
 a path prefix, not a header negotiation, matching how the rest of the system
 already treats a version as part of an identifier (MLflow experiment names,
 run tags) rather than metadata. A breaking response-shape change ships as

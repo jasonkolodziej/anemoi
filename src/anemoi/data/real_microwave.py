@@ -44,12 +44,16 @@ import io
 import os
 from dataclasses import dataclass
 from datetime import date
-from ftplib import FTP, error_perm
+from ftplib import FTP, FTP_TLS, error_perm
 
 import numpy as np
 
 _RSS_FTP_HOST = "ftp.remss.com"
 _TIMEOUT_S = 30.0
+
+#: Set to "1" to let the fetch fall back to plain FTP when the server refuses
+#: TLS. Off by default: plain FTP sends the RSS password in clear text.
+ALLOW_PLAINTEXT_ENV = "RSS_FTP_ALLOW_PLAINTEXT"
 
 _ENV_VARS = {"username": "RSS_FTP_USERNAME", "password": "RSS_FTP_PASSWORD"}
 
@@ -111,6 +115,24 @@ def _bytemap_path(satellite: str, valid_date: date) -> str:
     )
 
 
+def _connect() -> FTP:
+    """An explicit-TLS (FTPS) session, so the RSS credentials never cross the
+    network in clear text. Plain FTP only when the server refuses TLS and
+    ``RSS_FTP_ALLOW_PLAINTEXT=1`` says that's acceptable."""
+    ftp = FTP_TLS(_RSS_FTP_HOST, timeout=_TIMEOUT_S)
+    try:
+        ftp.auth()
+    except error_perm as exc:
+        ftp.close()
+        if os.environ.get(ALLOW_PLAINTEXT_ENV) != "1":
+            raise MicrowaveFetchError(
+                f"{_RSS_FTP_HOST} refused TLS ({exc}); set {ALLOW_PLAINTEXT_ENV}=1 to "
+                "accept plain FTP, which sends the password in clear text"
+            ) from exc
+        return FTP(_RSS_FTP_HOST, timeout=_TIMEOUT_S)  # noqa: S321 - explicit opt-in
+    return ftp
+
+
 def fetch_ssmis_daily_bytemap(
     satellite: str, valid_date: date, credentials: RSSFtpCredentials | None = None,
 ) -> bytes:
@@ -124,9 +146,11 @@ def fetch_ssmis_daily_bytemap(
     path = _bytemap_path(satellite, valid_date)
     buf = io.BytesIO()
     try:
-        ftp = FTP(_RSS_FTP_HOST, timeout=_TIMEOUT_S)  # noqa: S321
+        ftp = _connect()
         try:
             ftp.login(user=creds.username, passwd=creds.password)
+            if isinstance(ftp, FTP_TLS):
+                ftp.prot_p()  # encrypt the data channel too, not only the login
             ftp.retrbinary(f"RETR {path}", buf.write)
         finally:
             ftp.quit()

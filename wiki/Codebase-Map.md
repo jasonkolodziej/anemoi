@@ -124,6 +124,7 @@ docker/
 ├── api/                   anemoi-api-real: Cloudflare Worker + Container (wrangler.jsonc)
 │   └── src/
 │       ├── index.ts         front door: API-key/console auth, rate limit, KV read-through, cron
+│       ├── containerAuth.ts adds the X-Anemoi-Internal-Token the container trusts; constant-time compare
 │       ├── routing.ts       decoded-path route matching; the Workflow's reading of API answers (#212)
 │       ├── readCache.ts     KV read cache: storms, cycles, health, schedule, skew (#206, #212)
 │       ├── cycleWorkflow.ts anemoi-cycle Workflow: one durable step per storm's cycle (#208)

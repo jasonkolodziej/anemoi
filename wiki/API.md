@@ -28,8 +28,12 @@ uv run python -m anemoi.api --reload     # http://127.0.0.1:8000/docs
 ```
 
 CORS defaults to `http://localhost:5173` (a SvelteKit dev server); override
-with `ANEMOI_API_CORS_ORIGINS`. Auth is a single header,
-`X-Anemoi-Api-Key`, checked only when `ANEMOI_API_KEY` is set.
+with `ANEMOI_API_CORS_ORIGINS`. Auth is `X-Anemoi-Api-Key`, checked when
+`ANEMOI_API_KEY` is set, or `X-Anemoi-Internal-Token`, checked when
+`ANEMOI_INTERNAL_TOKEN` is set (the Worker sends it on everything it
+forwards). `/internal/*` takes only the internal token and, with the real
+state and no token configured, refuses with 403. Details in
+[`docs/api.md`](../docs/api.md#authentication-and-versioning).
 
 `/docs` is FastAPI's stock Swagger UI, unstyled, unchanged. `/redoc` is a
 real Anemoi-branded ReDoc (#159) — see below.

@@ -378,6 +378,30 @@ def fetch_gdas_grib2_fields(
     )
 
 
+#: Hosts a GRIB2 fetch may read from: NOAA's GFS/GDAS bucket and ECMWF's open
+#: data. Anything else -- another host, plain http, credentials in the URL --
+#: is refused before a request is made, so a URL from elsewhere can't point
+#: these fetches at an internal service.
+GRIB2_HOSTS = frozenset({
+    "noaa-gfs-bdp-pds.s3.amazonaws.com",
+    "data.ecmwf.int",
+    "ecmwf-forecasts.s3.eu-central-1.amazonaws.com",
+})
+
+
+def _require_grib2_host(url: str) -> None:
+    from urllib.parse import urlsplit  # noqa: PLC0415
+
+    parts = urlsplit(url)
+    if (
+        parts.scheme != "https"
+        or parts.hostname not in GRIB2_HOSTS
+        or parts.username is not None
+        or parts.port not in (None, 443)
+    ):
+        raise ValueError(f"refusing to fetch GRIB2 from {url!r}: not an allowed https host")
+
+
 def fetch_grib2_messages(
     url: str,
     targets: Sequence[tuple[str, str, Any]],
@@ -390,6 +414,7 @@ def fetch_grib2_messages(
     e.g. ``("UGRD", "500 mb", ("UGRD", 500))``; returns ``{out_key: (nj, ni)
     array}``. Raises ``KeyError`` when a message isn't in the index and
     ``requests.HTTPError`` when the file or index isn't there."""
+    _require_grib2_host(url)
     require_gdas_deps()
     import eccodes  # noqa: PLC0415
     import requests  # noqa: PLC0415

@@ -45,6 +45,8 @@ sources.assert_not_operational("era5")
 
 **`gdas_gfs`'s retention is a real, verified correction, not a rounding error.** An earlier version of this table (and `data/sources.py`) claimed GDAS was archived from 2015. Checked directly against `noaa-gfs-bdp-pds` (S3 `list-type=2` listing, 2026-09-16): `gfs.*` starts 2021-01-01. `configs/curriculum.yaml`'s old `stage_b.season_range: [2015, 2019]` covered a period with zero real data as a result — every fix in it 404'd. What this project can read starts later, at **2021-03-22 18Z** (`data.gdas_cache.GDAS_ARCHIVE_START`; HEAD requests, 2026-11-13). `data.real_gridded.gfs_url` builds the `gfs.YYYYMMDD/HH/atmos/` path that GFS v16 introduced with the 2021-03-22 12Z cycle; earlier cycles keep their files flat under `gfs.YYYYMMDD/HH/`, so the reader gets a 404 for every one of them, file and `.idx` alike. A fix valid at *t* reads the *t*−6 h cycle's f006, so the first fix with a readable file is 12Z + 6 h. No HURDAT2 fix in any basin falls between 2021-01-01 and that floor (the first 2021 fix is 2021-05-08 12Z), so no Stage B sample is lost. No retention policy is documented for this bucket in either direction (AWS's Open Data Registry page, its YAML, and NOAA's general Big Data Program FAQ all say retention "varies by dataset," with no bucket-specific statement); don't confuse it with the older, Unidata-maintained `noaa-gfs-pds`, which *does* document an explicit rolling 4-week window — that policy is for a different bucket than this project reads from.
 
+**GRIB2 fetches go only to known hosts.** `data.real_gridded.fetch_grib2_messages` refuses any URL that isn't https on port 443 to `noaa-gfs-bdp-pds.s3.amazonaws.com`, `data.ecmwf.int` or `ecmwf-forecasts.s3.eu-central-1.amazonaws.com` (`GRIB2_HOSTS`), so a URL built from bad input can't make the container fetch an internal address. A new GRIB2 source adds its host there.
+
 Given the undocumented retention, the project does not depend on NOAA's live bucket as the system of record for Stage B: `data.gdas_cache.run_fetch_cache` now filters out fixes before `GDAS_ARCHIVE_START` (2021-03-22 18Z) by default, `stage_b.season_range` is corrected to `[2021, 2023]`, and `anemoi gdas-cache --sync-archive` backfills the fetch cache into the same durable R2 bucket `tracking.checkpoint_store` uses — see [Training Architecture](Training-Architecture)'s "Durable archive" section.
 
 ---
@@ -143,7 +145,7 @@ Five real products, one per CNN channel, each verified live (real file, real var
 
 ### Real microwave: `data.real_microwave`
 
-Implemented 2026-09-22 against real RSS SSMIS data (DMSP F16/F17/F18). RSS's anonymous FTP access is discontinued (`220 Anonymous access discontinued. See www.remss.com/register`, confirmed live) -- a real account is required (`RSS_FTP_USERNAME`/`RSS_FTP_PASSWORD`, see `example.env`).
+Implemented 2026-09-22 against real RSS SSMIS data (DMSP F16/F17/F18). RSS's anonymous FTP access is discontinued (`220 Anonymous access discontinued. See www.remss.com/register`, confirmed live) -- a real account is required (`RSS_FTP_USERNAME`/`RSS_FTP_PASSWORD`, see `example.env`). The login and data channel use explicit FTPS (`AUTH TLS`, then `PROT P`), so the password doesn't cross the network in clear. If the server refuses TLS the fetch fails before sending the password; `RSS_FTP_ALLOW_PLAINTEXT=1` allows plain FTP instead. TLS support at `ftp.remss.com` hasn't been confirmed from a live login yet.
 
 **Two RSS products exist under `/ssmi` and `/TC-winds` -- only one was implemented, deliberately:**
 

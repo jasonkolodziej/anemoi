@@ -120,7 +120,17 @@ def create_app() -> FastAPI:
         # log access this exists in place of has repeatedly proven hard to
         # get to on this deployment (see docker/api/README.md's "problem
         # 4"/"problem 6") -- found real, useful this way for #100.
-        @app.get("/debug/last-deterministic-error", include_in_schema=False)
+        # Behind `require_internal_caller` too: the message names models and
+        # paths, which only an operator needs.
+        from fastapi import Depends
+
+        from .deps import require_internal_caller
+
+        @app.get(
+            "/debug/last-deterministic-error",
+            include_in_schema=False,
+            dependencies=[Depends(require_internal_caller)],
+        )
         def _debug_last_deterministic_error() -> dict:
             from .deps import state_dependency
 
