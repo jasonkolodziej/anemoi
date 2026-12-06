@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { cn, type PrimitiveSvgAttributes } from "$lib/utils.js";
+  import { cn, type PrimitiveSvgAttributes } from "#lib/utils.ts";
 
   // Native artwork bounds (Branding Brief v1.2 "Storm Dark" mark, the Even
   // Six spiral -- console/tmp/ANEMOI_Identity_Decided.svg's glyph, paths

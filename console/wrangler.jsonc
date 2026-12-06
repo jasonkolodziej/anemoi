@@ -1,6 +1,6 @@
 {
   // Cloudflare deployment for the console (issue #96, promoted off pure
-  // static assets by #171). `main` now points at the Worker
+  // static assets by #171). The Worker is the one
   // `@sveltejs/adapter-cloudflare` emits -- #171 gives the console real
   // login (session cookies, D1-backed), API-key issuance, and a
   // same-origin proxy to anemoi-api-real, none of which a static-assets-
@@ -14,7 +14,10 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "anemoi-console",
   "compatibility_date": "2026-09-21",
-  "main": ".svelte-kit/cloudflare/_worker.js",
+  // No `main` and no `assets.directory`: adapter-cloudflare 9 (SvelteKit 3)
+  // sets both. Its build writes .svelte-kit/cloudflare/worker/wrangler.json
+  // (Worker + client/ assets) and points .wrangler/deploy/config.json at
+  // it, so `wrangler deploy` and `wrangler dev` use the built output.
 
   // anemoi.systems is the console's real domain. `workers_dev` defaults to
   // *disabled* the moment `routes` is present at all -- set explicitly so
@@ -23,7 +26,6 @@
   "workers_dev": true,
 
   "assets": {
-    "directory": ".svelte-kit/cloudflare",
     "binding": "ASSETS",
   },
   "vars": {

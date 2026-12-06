@@ -4,10 +4,10 @@
     CardContent,
     CardHeader,
     CardTitle,
-  } from "$lib/components/ui/card";
-  import { Badge } from "$lib/components/ui/badge";
-  import { formatLatLon, formatUtc } from "$lib/utils";
-  import type { StormSummary } from "$lib/api/types";
+  } from "#lib/components/ui/card/index.ts";
+  import { Badge } from "#lib/components/ui/badge/index.ts";
+  import { formatLatLon, formatUtc } from "#lib/utils.ts";
+  import type { StormSummary } from "#lib/api/types.ts";
 
   interface Props {
     storm: StormSummary;

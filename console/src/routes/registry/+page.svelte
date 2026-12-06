@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { listRegistry, getActivePin } from '$lib/api/endpoints';
-	import { errorDetail, notifyError } from '$lib/notify';
-	import type { RegistryEntry, ActivePin } from '$lib/api/types';
-	import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '$lib/components/ui/table';
-	import { Badge } from '$lib/components/ui/badge';
-	import { Card, CardContent, CardHeader, CardTitle } from '$lib/components/ui/card';
-	import { colorFor } from '$lib/branding';
-	import { formatUtc } from '$lib/utils';
+	import { listRegistry, getActivePin } from '#lib/api/endpoints.ts';
+	import { errorDetail, notifyError } from '#lib/notify.ts';
+	import type { RegistryEntry, ActivePin } from '#lib/api/types.ts';
+	import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '#lib/components/ui/table/index.ts';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
+	import { Card, CardContent, CardHeader, CardTitle } from '#lib/components/ui/card/index.ts';
+	import { colorFor } from '#lib/branding.ts';
+	import { formatUtc } from '#lib/utils.ts';
 
 	let entries = $state<RegistryEntry[] | null>(null);
 	let pin = $state<ActivePin | null>(null);

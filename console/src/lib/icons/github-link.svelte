@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  // import { siteConfig } from "$lib/registry/blocks/navigation/components/site.context.svelte";
-  import Button from "$lib/components/ui/button/button.svelte";
+  // import { siteConfig } from "#lib/registry/blocks/navigation/components/site.context.svelte";
+  import Button from "#lib/components/ui/button/button.svelte";
   import GithubIcon from "./github.svelte";
   import { goto } from "$app/navigation";
 

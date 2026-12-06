@@ -2,8 +2,8 @@
   // import { mode } from "mode-watcher";
   // import { Plane, SpinLine } from "svelte-loading-spinners";
   import { afterNavigate, beforeNavigate } from "$app/navigation";
-  import { cn, type PrimitiveDivAttributes } from "$lib/utils";
-  import { waiterLoading } from "$lib/stores/waiter";
+  import { cn, type PrimitiveDivAttributes } from "#lib/utils.ts";
+  import { waiterLoading } from "#lib/stores/waiter.ts";
   import type { Component } from "svelte";
 
   type IconConfig = {

@@ -6,9 +6,9 @@
 	 * found for real in the branding-proposal review: the native tooltip's
 	 * placement is left to the browser and clipped/overlapped the next
 	 * stage's own label in this card's real narrow width. */
-	import type { CyclePlanOut } from '$lib/api/types';
-	import { formatUtc } from '$lib/utils';
-	import * as Tooltip from '$lib/components/ui/tooltip';
+	import type { CyclePlanOut } from '#lib/api/types.ts';
+	import { formatUtc } from '#lib/utils.ts';
+	import * as Tooltip from '#lib/components/ui/tooltip/index.ts';
 
 	interface Props {
 		plan: CyclePlanOut;

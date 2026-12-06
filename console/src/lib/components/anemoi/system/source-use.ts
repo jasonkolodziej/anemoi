@@ -1,4 +1,4 @@
-import type { SourceOut } from '$lib/api/types';
+import type { SourceOut } from '#lib/api/types.ts';
 
 // What the console makes of `used_by` on a /v1/sources row. The mapping
 // itself (which model reads which source) is written once, on the API

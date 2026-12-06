@@ -5,7 +5,7 @@
    * diagonals). Richer than a plain weight-bar list, modeled on the
    * v1.2 concept mock's own "Model Pantheon" panel (always-visible
    * role subtitle, direction badge, hover-to-highlight) -- but only
-   * using real data: `$lib/branding`'s persona/direction/architecture
+   * using real data: `#lib/branding.ts`'s persona/direction/architecture
    * mirror `anemoi.branding` exactly, `role` is real wiki content (see
    * `WindGod.role`'s own doc comment), weight is the real API
    * response. The concept mock also showed per-model latency and a
@@ -33,8 +33,8 @@
     CardContent,
     CardHeader,
     CardTitle,
-  } from "$lib/components/ui/card";
-  import { GODS, GOD_ORDER, colorFor } from "$lib/branding";
+  } from "#lib/components/ui/card/index.ts";
+  import { GODS, GOD_ORDER, colorFor } from "#lib/branding.ts";
 
   interface Props {
     contributors: Record<string, number>;

@@ -148,7 +148,14 @@ test('api-key list then passkey list, repeatedly, never wedges later requests', 
 	const options = await page.request.get('/api/auth/passkey/generate-register-options', QUICK);
 	expect(options.status(), 'passkey/generate-register-options').toBe(200);
 
-	const signOut = await page.request.post('/auth/logout', { ...QUICK, maxRedirects: 0 });
+	// With the page's Origin, as the browser's own sign-out form sends it:
+	// SvelteKit 3 refuses a body-less cross-site POST, which a bare
+	// request without Origin now looks like.
+	const signOut = await page.request.post('/auth/logout', {
+		...QUICK,
+		maxRedirects: 0,
+		headers: { origin: new URL(page.url()).origin },
+	});
 	expect(signOut.status(), 'POST /auth/logout').toBe(303);
 	const session = await page.request.get('/api/auth/get-session', QUICK);
 	expect(await session.json()).toBeNull();

@@ -1,11 +1,11 @@
 <script lang="ts">
 	/**
 	 * The site footer: "Cookie settings", which reopens the cookie banner
-	 * (`$lib/consent.svelte`). A strip under the scrolling `main` on desktop
+	 * (`#lib/consent.svelte.ts`). A strip under the scrolling `main` on desktop
 	 * (the layout's column is `md:h-screen`), and the last thing on the page
 	 * on a phone, where the mobile menu has the same button.
 	 */
-	import { consent } from "$lib/consent.svelte";
+	import { consent } from "#lib/consent.svelte.ts";
 </script>
 
 <footer

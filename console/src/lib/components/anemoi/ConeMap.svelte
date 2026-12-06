@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { unwrapLon } from "$lib/geo";
+  import { unwrapLon } from "#lib/geo.ts";
   /**
    * Track + cone of uncertainty on a real interactive MapLibre map
    * (svelte-maplibre-gl -- https://svelte-maplibre-gl.mierune.dev/docs/
@@ -54,7 +54,7 @@
    *
    * "Wind Rose Projection" v1.2 pass: adopted the concept's real-data
    * ideas, not its literal geometry. Each forecast point's dot is now
-   * colored by its own real `wind_kt` (`$lib/utils.SAFFIR_SIMPSON`, the
+   * colored by its own real `wind_kt` (`#lib/utils.SAFFIR_SIMPSON`, the
    * real external NHC classification, not this app's invention), the
    * current-fix pulse rate now scales with real `max_wind_kt`, and a
    * real landfall reference marker renders at `CyclePayload.
@@ -83,16 +83,16 @@
     AttributionControl,
   } from "svelte-maplibre-gl";
   import { polygonHull } from "d3-polygon";
-  import type { ConeSegmentOut, FixOut, TrackPointOut } from "$lib/api/types";
+  import type { ConeSegmentOut, FixOut, TrackPointOut } from "#lib/api/types.ts";
   import {
     cn,
     formatDayHourZ,
     leadValidTime,
     SAFFIR_SIMPSON,
     saffirSimpson,
-  } from "$lib/utils";
-  import { colorFor } from "$lib/branding";
-  import * as Tooltip from "$lib/components/ui/tooltip";
+  } from "#lib/utils.ts";
+  import { colorFor } from "#lib/branding.ts";
+  import * as Tooltip from "#lib/components/ui/tooltip/index.ts";
 
   interface Props {
     history: FixOut[];
@@ -288,7 +288,7 @@
     },
   });
 
-  // Real Saffir-Simpson step expression (`$lib/utils.SAFFIR_SIMPSON`,
+  // Real Saffir-Simpson step expression (`#lib/utils.SAFFIR_SIMPSON`,
   // ascending by threshold -- MapLibre's own `step` requires that
   // order) -- each forecast point's dot is colored by its own real
   // `wind_kt`, the map-side half of "intensity indication".

@@ -967,6 +967,24 @@ Phase 1 of docs/multi_basin.md after its first training run (decision 57), track
 
 **Enforced by** `tests/test_api_auth.py` and `docker/api/test/containerAuth.test.ts`.
 
+### 71. The console moves to SvelteKit 3 — *console, deploy*
+
+**Why.** Four SvelteKit advisories from the same scan (#70) are fixed only in SvelteKit 3. The release also removes APIs the console used.
+
+**Decided.**
+- SvelteKit 3.5, Svelte 5.60, adapter-cloudflare 9, TypeScript 6, runed 0.38 and sveltekit-superforms 3. better-auth, bits-ui and layerchart move to releases that accept SvelteKit 3.
+- `$lib` becomes `#lib`, Node subpath imports declared in `package.json`, with explicit file extensions. `$app/environment` becomes `$app/env`. The analytics token is declared in `src/env.ts` and read from `$app/env/public`.
+- `tsconfig.json` extends `$app/tsconfig`.
+- Bindings come from `cloudflare:workers` (`src/lib/server/bindings.ts`), because the adapter no longer passes `event.platform`.
+- The build writes its own deploy config (`.svelte-kit/cloudflare/worker/wrangler.json`). `wrangler.jsonc` drops `main` and `assets.directory`, and the deploy workflow ships `.svelte-kit/cloudflare` plus `.wrangler/deploy/config.json`.
+- `goto` takes `replace`, `reset` and `refreshAll` in place of `replaceState`, `keepFocus`/`noScroll` and `invalidateAll`.
+
+**Behavior change.** SvelteKit 3 checks the origin of body-less cross-site POSTs as well as form posts. The browser's own sign-out form is unaffected; the e2e request that posted to `/auth/logout` with no `Origin` now sends the page's origin.
+
+**Left as is.** bits-ui still depends on runed 0.35, whose optional kit peer says ^2. runed only touches kit in a helper bits-ui doesn't use, so `pnpm-workspace.yaml` allows it. shadcn-svelte still writes `$lib` imports; the console README says to change them to `#lib`.
+
+**Enforced by** `pnpm check`, `pnpm build`, a `wrangler deploy --dry-run`, and both Playwright suites (dev server, and the built Worker on workerd).
+
 ---
 
 ## Implementation → rebrand

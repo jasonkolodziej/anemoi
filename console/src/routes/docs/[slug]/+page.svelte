@@ -1,8 +1,8 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import { Card, CardContent } from '$lib/components/ui/card';
-	import { renderMermaidDiagrams } from '$lib/wiki/mermaid';
-	import OnThisPage from '$lib/components/anemoi/OnThisPage.svelte';
+	import { Card, CardContent } from '#lib/components/ui/card/index.ts';
+	import { renderMermaidDiagrams } from '#lib/wiki/mermaid.ts';
+	import OnThisPage from '#lib/components/anemoi/OnThisPage.svelte';
 
 	let { data }: { data: PageData } = $props();
 	let contentEl = $state<HTMLDivElement>();

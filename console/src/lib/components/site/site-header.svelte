@@ -13,12 +13,12 @@
 	 * its trigger button actually sits in the header's own flex row.
 	 */
 	import { page } from "$app/state";
-	import HurricaneIcon from "$lib/components/anemoi/HurricaneIcon.svelte";
+	import HurricaneIcon from "#lib/components/anemoi/HurricaneIcon.svelte";
 	import MobileSidebar from "./mobile-sidebar.svelte";
-	import NavMenu, { type NavEntry } from "$lib/components/navigation/navigation-menu.svelte";
-	import { Button } from "$lib/components/ui/button";
-	import Github from "$lib/icons/github.svelte";
-	import { UserContext } from "$lib/user.context.svelte";
+	import NavMenu, { type NavEntry } from "#lib/components/navigation/navigation-menu.svelte";
+	import { Button } from "#lib/components/ui/button/index.ts";
+	import Github from "#lib/icons/github.svelte";
+	import { UserContext } from "#lib/user.context.svelte.ts";
 
 	interface Props {
 		nav: NavEntry[];

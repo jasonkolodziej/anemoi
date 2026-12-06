@@ -1,5 +1,5 @@
 import { redirect } from "@sveltejs/kit";
-import { safeNext } from "$lib/auth-return";
+import { safeNext } from "#lib/auth-return.ts";
 import type { Guard } from "svelte-guard";
 
 // Already signed in -- nothing to do on the login page itself. There was

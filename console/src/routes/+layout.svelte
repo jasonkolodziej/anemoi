@@ -1,18 +1,18 @@
 <script lang="ts">
-  import type { NavEntry } from "$lib/components/navigation/navigation-menu.svelte";
+  import type { NavEntry } from "#lib/components/navigation/navigation-menu.svelte";
   import { onMount } from "svelte";
   import type { Snippet } from "svelte";
   import "../app.css";
-  import HurricaneIcon from "$lib/components/anemoi/HurricaneIcon.svelte";
-  import SiteHeader from "$lib/components/site/site-header.svelte";
-  import SiteFooter from "$lib/components/site/site-footer.svelte";
-  import CookieBanner from "$lib/components/site/cookie-banner.svelte";
-  import { Toaster } from "$lib/components/ui/sonner/index.js";
-  import CloudflareAnalytics from "$lib/components/site/cloudflare-analytics.svelte";
-  import { health } from "$lib/api/endpoints";
-  import Waiter from "$lib/components/waiter/waiter.svelte";
-  import * as Tooltip from "$lib/components/ui/tooltip/index.js";
-  import { UserContext, UserState } from "$lib/user.context.svelte";
+  import HurricaneIcon from "#lib/components/anemoi/HurricaneIcon.svelte";
+  import SiteHeader from "#lib/components/site/site-header.svelte";
+  import SiteFooter from "#lib/components/site/site-footer.svelte";
+  import CookieBanner from "#lib/components/site/cookie-banner.svelte";
+  import { Toaster } from "#lib/components/ui/sonner/index.ts";
+  import CloudflareAnalytics from "#lib/components/site/cloudflare-analytics.svelte";
+  import { health } from "#lib/api/endpoints.ts";
+  import Waiter from "#lib/components/waiter/waiter.svelte";
+  import * as Tooltip from "#lib/components/ui/tooltip/index.ts";
+  import { UserContext, UserState } from "#lib/user.context.svelte.ts";
   import type { LayoutData } from "./$types";
 
   let { data, children }: { data: LayoutData; children: Snippet } = $props();
@@ -20,7 +20,7 @@
   // Root-level identity: hydrated from `locals.user` (hooks.server.ts) via
   // +layout.server.ts, kept live across client-side nav by the `$effect`
   // below (see login/+page.svelte and profile/+page.svelte's
-  // `invalidateAll` calls -- that's what makes `data.user` change at all).
+  // `refreshAll` navigations -- that's what makes `data.user` change at all).
   // Seeding the constructor with `data.user` directly only captures its
   // initial value (`state_referenced_locally`) -- the effect below runs
   // immediately on mount too, so leaving the constructor unseeded loses

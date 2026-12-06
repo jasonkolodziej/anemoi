@@ -26,7 +26,7 @@
  * @see https://developers.cloudflare.com/email-routing/email-workers/send-email-workers/
  */
 
-import { dev } from "$app/environment";
+import { dev } from "$app/env";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 

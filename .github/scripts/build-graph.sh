@@ -19,29 +19,10 @@ set -euo pipefail
 : "${GRAPHIFY_VERSION:?set GRAPHIFY_VERSION (pinned in .github/workflows/graphify.yml)}"
 graphify() { uvx --from "graphifyy==${GRAPHIFY_VERSION}" graphify "$@"; }
 
-# graphify resolves the console's `$lib/...` imports through the path aliases
-# in console/.svelte-kit/tsconfig.json, which `svelte-kit sync` generates and
-# git ignores. Without it (CI, a fresh clone) every `$lib` import collapses
-# into one unresolved `$lib` node and the console loses ~400 edges. Stand in
-# for it with just the aliases it would define; a real one (from a local
-# `pnpm dev`/`check`) is left alone and yields the same graph.
-kit_tsconfig=console/.svelte-kit/tsconfig.json
-if [[ ! -f "$kit_tsconfig" ]]; then
-  mkdir -p "$(dirname "$kit_tsconfig")"
-  cat > "$kit_tsconfig" <<'JSON'
-{
-  "compilerOptions": {
-    "paths": {
-      "$lib": ["../src/lib"],
-      "$lib/*": ["../src/lib/*"],
-      "$app/types": ["./types/index.d.ts"]
-    },
-    "rootDirs": ["..", "./types"]
-  }
-}
-JSON
-  echo "wrote a stand-in ${kit_tsconfig} for \$lib alias resolution"
-fi
+# The console imports src/lib as `#lib/...`, Node subpath imports declared in
+# console/package.json's `imports` (SvelteKit 3 dropped the `$lib` alias),
+# which graphify resolves from package.json itself -- no generated tsconfig
+# needed, so CI and a fresh clone get the same edges as a local build.
 
 # Always build from an empty graphify-out/. extract reads whatever is already
 # there (the previous graph.json, the AST cache, manifest.json), and a build
@@ -56,7 +37,7 @@ graphify extract . --code-only
 graphify cluster-only . --no-label --no-viz
 
 # graphify's report tells readers to refresh with `graphify update .`, which
-# skips the $lib stand-in above and builds on the old graph. Point at this
+# builds on top of the old graph. Point at this
 # script instead (the report is regenerated on every build, so this is too).
 report=graphify-out/GRAPH_REPORT.md
 if [[ -f "$report" ]]; then

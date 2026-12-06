@@ -22,6 +22,7 @@ import { apiKey } from "@better-auth/api-key";
 import { sveltekitCookies } from "better-auth/svelte-kit";
 import { getRequestEvent } from "$app/server";
 import type { RequestEvent } from "@sveltejs/kit";
+import { keepAlive, workerEnv } from "./bindings";
 import { sendMagicLinkEmail, sendVerificationOTPEmail } from "./email";
 import { getDynamicHostInfo } from "./hosting";
 
@@ -107,16 +108,11 @@ export function getAuth(event: RequestEvent): Auth | null {
 	const cached = _authByRequest.get(event.request);
 	if (cached) return cached;
 
-	const d1 = event.platform?.env?.AUTH_DB;
+	const env = workerEnv();
+	const d1 = env.AUTH_DB;
 	if (!d1) return null;
 
-	const ctx = event.platform?.ctx;
-	const auth = buildAuth(
-		d1,
-		getDynamicHostInfo(event),
-		ctx ? (p) => ctx.waitUntil(p) : undefined,
-		event.platform?.env?.SEND_EMAIL ?? null,
-	);
+	const auth = buildAuth(d1, getDynamicHostInfo(event), keepAlive, env.SEND_EMAIL ?? null);
 	_authByRequest.set(event.request, auth);
 	return auth;
 }

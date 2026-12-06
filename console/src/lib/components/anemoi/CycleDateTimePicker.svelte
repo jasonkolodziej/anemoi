@@ -30,9 +30,9 @@
 	 * be refused.
 	 */
 	import { CalendarDate, type DateValue } from '@internationalized/date';
-	import { Calendar } from '$lib/components/ui/calendar';
-	import * as Popover from '$lib/components/ui/popover';
-	import { cn, cycleLabel, parseCycleLabel, SYNOPTIC_HOURS } from '$lib/utils';
+	import { Calendar } from '#lib/components/ui/calendar/index.ts';
+	import * as Popover from '#lib/components/ui/popover/index.ts';
+	import { cn, cycleLabel, parseCycleLabel, SYNOPTIC_HOURS } from '#lib/utils.ts';
 
 	interface Props {
 		value: string;

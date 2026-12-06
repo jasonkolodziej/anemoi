@@ -6,7 +6,7 @@
  * `packageManager`). There is no appearance/theme system in this console
  * yet -- an earlier draft of this file coupled `UserState` to a
  * `ModeWatcherConfiguration` from a shadcn-svelte "registry/blocks" layout
- * that was never added here (`$lib/registry/blocks/...` doesn't exist in
+ * that was never added here (`#lib/registry/blocks/...` doesn't exist in
  * this project), so that coupling was dropped rather than left unbuilt. If
  * a real appearance/theme block gets added later, this can grow back to
  * merge with it.

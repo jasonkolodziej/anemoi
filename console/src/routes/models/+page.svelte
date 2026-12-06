@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { getModels } from '$lib/api/endpoints';
-	import { errorDetail } from '$lib/notify';
+	import { getModels } from '#lib/api/endpoints.ts';
+	import { errorDetail } from '#lib/notify.ts';
 	import { toast } from 'svelte-sonner';
-	import { GODS as STATIC_GODS, FUSION_COLOR } from '$lib/branding';
-	import type { ModelCatalog } from '$lib/api/types';
-	import { Card, CardContent } from '$lib/components/ui/card';
-	import { Badge } from '$lib/components/ui/badge';
+	import { GODS as STATIC_GODS, FUSION_COLOR } from '#lib/branding.ts';
+	import type { ModelCatalog } from '#lib/api/types.ts';
+	import { Card, CardContent } from '#lib/components/ui/card/index.ts';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
 
 	let catalog = $state<ModelCatalog | null>(null);
 

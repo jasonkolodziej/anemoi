@@ -1,5 +1,5 @@
 import { toast } from 'svelte-sonner';
-import { ApiError } from '$lib/api/client';
+import { ApiError } from '#lib/api/client.ts';
 
 /** The API's own message for a failed call: `404: no such storm`. */
 export function errorDetail(e: unknown): string {

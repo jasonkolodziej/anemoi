@@ -1,8 +1,8 @@
 <script lang="ts">
   import { Mail } from "@lucide/svelte";
-  import { Github } from "$lib/components/icons";
-  import { authClient } from "$lib/auth-client";
-  import { Button } from "$lib/components/ui/button";
+  import { Github } from "#lib/components/icons/index.ts";
+  import { authClient } from "#lib/auth-client.ts";
+  import { Button } from "#lib/components/ui/button/index.ts";
   import {
     Card,
     CardContent,
@@ -10,10 +10,10 @@
     CardFooter,
     CardHeader,
     CardTitle,
-  } from "$lib/components/ui/card";
-  import { Input } from "$lib/components/ui/input";
-  import { Label } from "$lib/components/ui/label";
-  import { Separator } from "$lib/components/ui/separator";
+  } from "#lib/components/ui/card/index.ts";
+  import { Input } from "#lib/components/ui/input/index.ts";
+  import { Label } from "#lib/components/ui/label/index.ts";
+  import { Separator } from "#lib/components/ui/separator/index.ts";
 
   let loading = $state(false);
   let errorMsg = $state("");

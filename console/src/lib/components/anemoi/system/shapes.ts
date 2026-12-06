@@ -1,4 +1,4 @@
-import type { ArchitectureOut, LayerOut } from '$lib/api/types';
+import type { ArchitectureOut, LayerOut } from '#lib/api/types.ts';
 
 /** A shape as read, without the batch dimension of a batched model. */
 export function displayShape(shape: number[] | null, batched: boolean): number[] | null {

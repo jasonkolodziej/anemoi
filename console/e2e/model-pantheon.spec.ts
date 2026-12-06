@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { runFreshCycle, signIn } from './helpers/storm';
 
 // Model Pantheon (ModelStatusPanel.svelte): real branding data
-// (direction/persona from $lib/branding, weights from the real cycle
+// (direction/persona from #lib/branding, weights from the real cycle
 // response), not fabricated -- hovering a row reveals its persona and
 // highlights it in the model's own brand color.
 

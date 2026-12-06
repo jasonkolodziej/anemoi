@@ -1,20 +1,12 @@
 {
-	"extends": "./.svelte-kit/tsconfig.json",
+	// SvelteKit 3 generates the base config into node_modules as
+	// `$app/tsconfig` (paths, rootDirs, $app/types and the options it needs).
+	// Only overrides of its defaults belong here.
+	"extends": "$app/tsconfig",
+	"include": ["src", "vite.config.ts", "playwright.config.ts", "playwright.workerd.config.ts"],
+	"exclude": ["src/service-worker"],
 	"compilerOptions": {
-		"rewriteRelativeImportExtensions": true,
-		"allowJs": true,
-		"checkJs": true,
-		"esModuleInterop": true,
-		"forceConsistentCasingInFileNames": true,
-		"resolveJsonModule": true,
-		"skipLibCheck": true,
 		"sourceMap": true,
-		"strict": true,
-		"moduleResolution": "bundler"
+		"strict": true
 	}
-	// Path aliases are handled by https://svelte.dev/docs/kit/configuration#alias
-	// except $lib which is handled by https://svelte.dev/docs/kit/configuration#files
-	//
-	// To make changes to top-level options such as include and exclude, we recommend extending
-	// the generated config; see https://svelte.dev/docs/kit/configuration#typescript
 }

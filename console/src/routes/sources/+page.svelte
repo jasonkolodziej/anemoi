@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { getSources } from '$lib/api/endpoints';
-	import { errorDetail, notifyError } from '$lib/notify';
-	import type { SourceOut } from '$lib/api/types';
-	import { usedByText } from '$lib/components/anemoi/system/source-use';
-	import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '$lib/components/ui/table';
-	import { Badge } from '$lib/components/ui/badge';
+	import { getSources } from '#lib/api/endpoints.ts';
+	import { errorDetail, notifyError } from '#lib/notify.ts';
+	import type { SourceOut } from '#lib/api/types.ts';
+	import { usedByText } from '#lib/components/anemoi/system/source-use.ts';
+	import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '#lib/components/ui/table/index.ts';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
 
 	let sources = $state<SourceOut[] | null>(null);
 	let error = $state<string | null>(null);
