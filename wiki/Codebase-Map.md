@@ -134,9 +134,10 @@ docker/
 ├── cloud-run-training/    Cloud Run job + Workflows definition for real training runs
 └── mlflow/                MLflow tracking server (Postgres backend, R2 artifacts)
 console/                   SvelteKit 3 console on Cloudflare Workers (anemoi.systems); imports src/lib as #lib
-├── src/routes/            storms, storms/[stormId], models, sources, registry, monitoring,
+├── src/routes/            storms, storms/[stormId], storms/[stormId]/analysis (signed in), models, sources, registry, monitoring,
 │                          retraining, docs, auth, profile; api/[...path] proxies to anemoi-api-real
-├── src/lib/               api client, components/anemoi (ConeMap, RIFlagBanner, system/, …),
+├── src/lib/               api client, components/anemoi (ConeMap, AnalysisMap, RIFlagBanner, system/, …),
+│                          rasters.ts (field and GOES images for the analysis map),
 │                          lastKnown.ts (last-seen data per page, #207), poll.ts, utils.ts,
 │                          geo.ts (antimeridian-safe longitudes, #239), notify.ts (toasts),
 │                          server/bindings.ts (Worker bindings from cloudflare:workers)

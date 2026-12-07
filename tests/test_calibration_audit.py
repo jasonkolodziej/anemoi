@@ -438,3 +438,106 @@ def test_the_report_surfaces_the_ensemble_range_behind_each_rate():
     )
     assert only_legacy.ensemble_size_min is None
     assert only_legacy.ensemble_size_max is None
+
+
+def _members(n: int, lead: int, lat: float, lon: float, winds) -> list:
+    """``n`` members spread around (lat, lon) at one lead."""
+    return [
+        [(lead, lat + 0.1 * (i - (n - 1) / 2), lon, float(winds[i]))]
+        for i in range(n)
+    ]
+
+
+def test_audit_cycle_scores_the_members_when_the_cycle_kept_them():
+    result = _result(lead_hours=(12,))
+    truth = _fix(_TARGET + timedelta(hours=12), lat=20.0, lon=-60.0, wind_kt=62.5)
+    members = _members(5, 12, 20.0, -60.0, [55, 60, 65, 70, 75])
+    (s,) = audit_cycle(
+        "AL012026", result, {truth.valid_time: truth},
+        now=_TARGET + timedelta(hours=12), already_audited=set(), members=members,
+    )
+    # Members at -0.2..+0.2 deg of latitude around the truth.
+    assert s.track_error_nm == pytest.approx(0.0, abs=0.1)
+    assert s.track_spread_nm == pytest.approx(9.49, abs=0.1)  # sqrt(sum d^2 / (n-1))
+    assert s.wind_error_kt == pytest.approx(2.5)
+    assert s.wind_spread_kt == pytest.approx(7.906, abs=1e-3)
+    # Two members below 62.5 kt: rank 2 of 6 slots -> (2 + 0.5) / 6.
+    assert s.wind_rank_fraction == pytest.approx(2.5 / 6)
+
+
+def test_audit_cycle_without_members_leaves_the_ensemble_scores_empty():
+    result = _result(lead_hours=(12,))
+    truth = _fix(_TARGET + timedelta(hours=12), lat=20.0, lon=-60.0)
+    (s,) = audit_cycle(
+        "AL012026", result, {truth.valid_time: truth},
+        now=_TARGET + timedelta(hours=12), already_audited=set(),
+    )
+    assert s.track_spread_nm is None and s.wind_rank_fraction is None
+
+
+def test_member_scores_round_trip_and_aggregate(tmp_path):
+    from anemoi.monitoring.calibration_audit import (
+        RANK_BINS,
+        CalibrationSample,
+        calibrate_ensemble,
+    )
+
+    def sample(lead, spread, error, rank):
+        return CalibrationSample(
+            storm_id="AL012026", label=f"x{spread}{error}{rank}", lead_hours=lead,
+            cone_basis="ensemble", cone_hit=True, intensity_hit=True, audited_at=_TARGET,
+            ensemble_size=20, track_error_nm=error, track_spread_nm=spread,
+            wind_error_kt=error / 10, wind_spread_kt=spread / 10, wind_rank_fraction=rank,
+        )
+
+    samples = [sample(24, 30.0, 60.0, 0.02), sample(24, 30.0, 60.0, 0.99), sample(48, 1, 1, 0.5)]
+    # A sample from before member scores existed is left out, not counted as zero.
+    samples.append(CalibrationSample(
+        storm_id="AL012026", label="old", lead_hours=24, cone_basis="ensemble",
+        cone_hit=True, intensity_hit=True, audited_at=_TARGET,
+    ))
+    path = tmp_path / "samples.json"
+    save_calibration_samples(samples, path)
+    loaded = load_calibration_samples(path)
+    assert loaded == samples
+
+    reports = {r.lead_hours: r for r in calibrate_ensemble(loaded)}
+    r24 = reports[24]
+    assert r24.n_cases == 2
+    assert r24.track_ratio == pytest.approx(0.5)
+    assert r24.wind_ratio == pytest.approx(0.5)
+    assert len(r24.wind_rank_histogram) == RANK_BINS
+    assert r24.wind_rank_histogram[0] == 1 and r24.wind_rank_histogram[-1] == 1
+    assert reports[48].track_ratio == pytest.approx(1.0)
+    assert calibrate_ensemble([]) == []
+
+
+def test_audit_storm_reads_the_members_the_analysis_kept(tmp_path):
+    from anemoi.api.cycle_store import save_cycle_analysis, save_cycle_result
+    from anemoi.api.schemas import CycleAnalysis, EnsembleMemberOut, TrackPointOut
+
+    store = CheckpointStore(
+        S3Config(endpoint_url="https://example.r2.cloudflarestorage.com", bucket="t",
+                 access_key_id="k", secret_access_key="s"),
+        client=_FakeClient(),
+    )
+    result = _result(lead_hours=(12,))
+    save_cycle_result(store, result)
+    save_cycle_analysis(store, CycleAnalysis(
+        storm_id="AL012026", cycle=result.payload.cycle, lead_hours=[12], fusion="learned",
+        fusion_weights_by_lead={}, env_features=[], ensemble_basis="diffusion",
+        members=[
+            EnsembleMemberOut(member_id=i, track=[
+                TrackPointOut(lead_hours=12, lat=20.0 + 0.1 * i, lon=-60.0, wind_kt=50.0 + i),
+            ])
+            for i in range(4)
+        ],
+        has_fields=False,
+    ))
+    truth = _fix(_TARGET + timedelta(hours=12), lat=20.0, lon=-60.0, wind_kt=80.0)
+    (s,) = audit_storm(
+        "AL012026", [result.payload.cycle], (truth,), store, tmp_path,
+        now=_TARGET + timedelta(hours=13),
+    )
+    assert s.track_spread_nm is not None
+    assert s.wind_rank_fraction == pytest.approx(4.5 / 5)  # above all four members

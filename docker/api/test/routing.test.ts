@@ -55,11 +55,20 @@ test('the Develop pages\' reads need a signed-in user; the public storm page\'s 
 		'/v1/monitoring/%63alibration',
 		'/v1/sources',
 		'/v1/%73ources/',
+		'/v1/monitoring/ensemble-calibration',
+		'/v1/storms/AL012026/cycles/20260901_18Z/analysis',
+		'/v1/storms/AL012026/cycles/20260901_18Z/fields/',
+		'/v1/storms/AL012026/cycles/20260901_18Z/satellite',
+		'/v1/storms/AL012026/cycles/20260901_18Z/%73atellite',
+		'/v1/storms/AL012026%2Fcycles%2F20260901_18Z%2Fanalysis',
 	]) {
 		assert.equal(requiresSignedInUser(path), true, path);
 	}
 	// Read by the public storm page.
-	for (const path of ['/v1/monitoring/skew', '/v1/registry', '/v1/registry/pins/active', '/v1/storms/AL012026']) {
+	for (const path of [
+		'/v1/monitoring/skew', '/v1/registry', '/v1/registry/pins/active', '/v1/storms/AL012026',
+		'/v1/storms/AL012026/cycles/20260901_18Z',
+	]) {
 		assert.equal(requiresSignedInUser(path), false, path);
 	}
 });

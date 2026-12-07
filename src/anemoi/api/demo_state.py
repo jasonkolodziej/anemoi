@@ -177,6 +177,7 @@ class DemoState:
         )
 
         leads = (12, 24, 36, 48, 72, 96, 120)
+        demo_weights = {"lstm": 0.2, "transformer": 0.35, "gnn": 0.25, "cnn": 0.2}
 
         def deterministic(plan_, fix_):
             steps = np.arange(1, len(leads) + 1, dtype=float)
@@ -186,8 +187,11 @@ class DemoState:
                 lats=fix_.lat + 0.9 * steps,
                 lons=fix_.lon - 1.1 * steps,
                 winds_kt=np.clip(fix_.max_wind_kt + 4.0 * steps - 0.4 * steps**2, 15.0, None),
-                contributors={"lstm": 0.2, "transformer": 0.35, "gnn": 0.25, "cnn": 0.2},
+                contributors=dict(demo_weights),
                 fusion="demo",
+                fusion_weights_by_lead={
+                    name: tuple(w for _ in leads) for name, w in demo_weights.items()
+                },
             )
 
         output = run_cycle(
@@ -211,6 +215,19 @@ class DemoState:
             return storm.cycles[cycle]
         except KeyError as exc:
             raise LookupError(f"cycle {cycle!r} has not been run for {storm_id!r}") from exc
+
+    def get_cycle_analysis(self, storm_id: str, cycle: str):
+        from . import convert
+
+        return convert.cycle_analysis_out(storm_id, self.get_cycle(storm_id, cycle))
+
+    def get_cycle_fields(self, storm_id: str, cycle: str):
+        self.get_cycle(storm_id, cycle)
+        raise LookupError("demo cycles read no gridded fields")
+
+    def get_cycle_satellite(self, storm_id: str, cycle: str, channel: str):
+        self.get_cycle(storm_id, cycle)
+        raise LookupError("demo storms are synthetic: there is no satellite image of them")
 
     # ---- registry (demo seed: one registered version per Group 1 model) --
 
@@ -286,6 +303,36 @@ class DemoState:
             alert=alert,
             reasons=tuple(reasons),
         )
+
+    def ensemble_calibration_report(self, *, seed: int = 13):
+        """Synthetic spread-skill and rank histograms, built by running
+        seeded samples through the real
+        `monitoring.calibration_audit.calibrate_ensemble`: near-calibrated
+        at short leads, increasingly over-confident (spread short of error,
+        a U-shaped histogram) at long ones. A demo curve, not a claim about
+        any real model."""
+        from ..models.base import DEFAULT_LEADS
+        from ..monitoring.calibration_audit import CalibrationSample, calibrate_ensemble
+
+        rng = np.random.default_rng(seed)
+        when = datetime(2026, 9, 1, tzinfo=UTC)
+        samples = []
+        for lead in DEFAULT_LEADS:
+            confidence = 1.0 - 0.004 * lead  # spread / error, falling with lead
+            for i in range(30):
+                error = abs(rng.normal(0.0, 2.0 * lead))
+                spread = abs(rng.normal(confidence * 2.0 * lead, 0.3 * lead))
+                # Truth outside the members more often as the ensemble tightens.
+                a = max(confidence, 0.35)
+                samples.append(CalibrationSample(
+                    storm_id="DEMO", label=f"demo{i}", lead_hours=lead, cone_basis="ensemble",
+                    cone_hit=None, intensity_hit=None, audited_at=when, ensemble_size=20,
+                    track_error_nm=error, track_spread_nm=spread,
+                    wind_error_kt=float(rng.normal(0.0, 0.15 * lead + 4)),
+                    wind_spread_kt=abs(float(rng.normal(confidence * (0.15 * lead + 4), 1.0))),
+                    wind_rank_fraction=float(rng.beta(a, a)),
+                ))
+        return calibrate_ensemble(samples)
 
     def calibration_report(self, *, seed: int = 11) -> list[LeadProductCalibration]:
         """Synthetic per-(lead, product) containment rates -- a real

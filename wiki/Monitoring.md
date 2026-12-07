@@ -125,6 +125,21 @@ A lead becomes **due** once its own real valid time has passed — no extra publ
 
 **Metrics:** `GET /v1/monitoring/calibration` (`LeadCalibrationOut[]`), rendered on the console Monitoring page as containment-by-lead against each product's nominal rate.
 
+### Ensemble calibration
+
+Containment says whether the served cone was right; it can't say *why* it was wrong. Since [Decision Log #72](Decision-Log#72-model-internals-for-signed-in-users--console-api-monitoring) every cycle keeps its raw ensemble members (`api.cycle_store.save_cycle_analysis`), so the same audit also scores each due lead against them (`calibration_audit._ensemble_scores`):
+
+| Field | What it is |
+|---|---|
+| `track_error_nm` | Ensemble-mean position (averaged on the sphere) to the verifying fix |
+| `track_spread_nm` | Members' RMS distance from that mean, `n − 1` in the denominator |
+| `wind_error_kt`, `wind_spread_kt` | The same for intensity |
+| `wind_rank_fraction` | Where the observed intensity fell among the members, `(rank + 0.5) / (n + 1)`: uniform on (0, 1) for a calibrated ensemble of any size |
+
+`calibrate_ensemble` aggregates them per lead: spread and RMSE averaged in variance space (as `metrics.probabilistic.spread_skill` does), their ratio, and a 10-bin rank histogram. A ratio well below 1 and a U-shaped histogram together point to the underdispersion [Model Catalog](Model-Catalog#skiron--diffusion--modelsdiffusionpy) warns about; either alone is weaker evidence (Hamill 2001). Cycles audited before members were kept carry no scores and are left out, not counted as zeros.
+
+**Metrics:** `GET /v1/monitoring/ensemble-calibration` (`LeadEnsembleCalibrationOut[]`), drawn on the console Monitoring page as spread / RMSE by lead and one rank histogram per lead.
+
 ---
 
 ## Production wiring: `RealState` (#148)

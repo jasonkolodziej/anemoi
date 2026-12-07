@@ -443,6 +443,22 @@
                 {FUSION_TEXT[cycle.provenance.fusion] ?? cycle.provenance.fusion}.
               </p>
             {/if}
+            <p class="mt-2 text-xs" data-testid="analysis-link">
+              {#if data.user}
+                <a
+                  class="text-fusion underline underline-offset-2 hover:text-text"
+                  href={`/storms/${stormId}/analysis?cycle=${cycle.payload.cycle}`}
+                  >Model analysis</a
+                >
+                <span class="text-text-faint">— ensemble members, fusion weights, input fields, satellite</span>
+              {:else}
+                <a
+                  class="text-text-muted underline underline-offset-2 hover:text-text"
+                  href={loginHref(`/storms/${stormId}/analysis?cycle=${cycle.payload.cycle}`)}
+                  >Sign in for model analysis</a
+                >
+              {/if}
+            </p>
             <p class="mt-1 text-xs text-text-muted">
               Map times are when each forecast point is valid, counted from
               {cycle.payload.cycle.slice(-3)} — not from the latest fix ({formatUtc(

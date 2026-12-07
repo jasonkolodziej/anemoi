@@ -424,3 +424,29 @@ def test_grib2_redirect_loops_stop():
 
     with pytest.raises(ValueError, match="too many redirects"):
         _get_grib2(_Loop(), url, timeout=1)
+
+
+@pytest.mark.parametrize("lat, lon", [(25.3, -75.6), (15.0, -0.1), (-12.4, 179.9)])
+def test_crop_box_coords_line_up_with_the_cropped_values(lat, lon):
+    """Each grid point's coordinate is the lat/lon the cropped value came
+    from, including across the 0/360 seam."""
+    from anemoi.data.real_gridded import (
+        GRID_NLAT,
+        GRID_NLON,
+        GRID_RESOLUTION_DEG,
+        _crop_box,
+        crop_box_coords,
+    )
+
+    rows, cols = np.meshgrid(np.arange(GRID_NLAT), np.arange(GRID_NLON), indexing="ij")
+    lat_grid = 90.0 - rows * GRID_RESOLUTION_DEG
+    lon_grid = cols * GRID_RESOLUTION_DEG
+    lat_crop = _crop_box(lat_grid, lat, lon, 10.0)
+    lon_crop = _crop_box(lon_grid, lat, lon, 10.0)
+
+    lats, lons = crop_box_coords(lat, lon, lat_crop.shape)
+    assert lat_crop.shape == (41, 41)
+    np.testing.assert_allclose(lat_crop[:, 0], lats)
+    expected_lons = np.where(lon_crop[0] >= 180.0, lon_crop[0] - 360.0, lon_crop[0])
+    np.testing.assert_allclose(expected_lons, lons)
+    assert abs(lats[20] - lat) <= GRID_RESOLUTION_DEG / 2

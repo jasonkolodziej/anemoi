@@ -17,12 +17,15 @@ import { defineConfig, devices } from '@playwright/test';
 // pages are signed-in only, and sign-in needs this suite's local D1. It
 // serves their API calls in the browser from fixtures/develop-api.json.
 //
+// The storm analysis page (analysis.spec.ts) is signed-in only too, and
+// serves its API calls from fixtures/analysis-api.json the same way.
+//
 // The storm page's state-sync suite runs here too: it mocks every API call
 // in the browser (no demo API, which CI doesn't start), so it needs nothing
 // but the built Worker -- and sign-in, for its run-a-cycle case.
 export default defineConfig({
 	testDir: './e2e',
-	testMatch: ['auth.spec.ts', 'storm-state-sync.spec.ts', 'develop-pages.spec.ts'],
+	testMatch: ['auth.spec.ts', 'storm-state-sync.spec.ts', 'develop-pages.spec.ts', 'analysis.spec.ts'],
 	reporter: 'list',
 	globalSetup: './e2e/global-setup.ts',
 	globalTeardown: './e2e/global-teardown.ts',

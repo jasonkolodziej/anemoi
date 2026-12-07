@@ -54,3 +54,12 @@ def calibration(state=Depends(state_dependency)) -> list[schemas.LeadCalibration
     ._audit_calibration_due` finds newly-due leads; the demo returns a
     synthetic-but-plausible curve on every call, the same as drift/skew."""
     return [convert.calibration_out(r) for r in state.calibration_report()]
+
+
+@router.get("/ensemble-calibration", response_model=list[schemas.LeadEnsembleCalibrationOut])
+def ensemble_calibration(
+    state=Depends(state_dependency),
+) -> list[schemas.LeadEnsembleCalibrationOut]:
+    """Spread-skill and the intensity rank histogram by lead, from audited
+    cycles that kept their ensemble members. Empty until one has."""
+    return [convert.ensemble_calibration_out(r) for r in state.ensemble_calibration_report()]

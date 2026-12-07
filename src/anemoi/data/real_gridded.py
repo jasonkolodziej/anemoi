@@ -152,6 +152,28 @@ def _crop_box(
     return values[lat_lo:lat_hi, :][:, lon_idx]
 
 
+def crop_box_coords(
+    center_lat: float, center_lon: float, shape: tuple[int, int],
+) -> tuple[list[float], list[float]]:
+    """The grid-point latitudes (north first) and longitudes (-180..180) of
+    a box `_crop_box` cut around ``(center_lat, center_lon)``, for a crop of
+    ``shape``. Same index arithmetic, so the coordinates line up with the
+    values; assumes the latitude edge wasn't clamped (storms stay well away
+    from the poles)."""
+    nlat, nlon = shape
+    half_lat, half_lon = nlat // 2, nlon // 2
+    center_lat_idx = int(round((90.0 - center_lat) / GRID_RESOLUTION_DEG))
+    center_lon_idx = int(round((center_lon % 360.0) / GRID_RESOLUTION_DEG))
+    lats = [
+        90.0 - (center_lat_idx - half_lat + i) * GRID_RESOLUTION_DEG for i in range(nlat)
+    ]
+    lons = []
+    for j in range(nlon):
+        lon = ((center_lon_idx - half_lon + j) % GRID_NLON) * GRID_RESOLUTION_DEG
+        lons.append(lon - 360.0 if lon >= 180.0 else lon)
+    return lats, lons
+
+
 def _saturation_vapor_pressure_hpa_array(temp_c: np.ndarray) -> np.ndarray:
     """Bolton (1980) saturation vapor pressure, vectorized. Same formula as
     ``features._saturation_vapor_pressure_hpa``, duplicated here because that

@@ -259,6 +259,103 @@ class CycleResult(BaseModel):
     provenance: ProvenanceOut | None = None
 
 
+class EnvFeatureOut(BaseModel):
+    name: str
+    value: float
+
+
+class EnsembleMemberOut(BaseModel):
+    member_id: int
+    track: list[TrackPointOut]
+
+
+class CycleAnalysis(BaseModel):
+    """Model internals for one cycle, for signed-in console users: what the
+    served products summarise or leave out. Stored next to the cycle
+    (`api.cycle_store.save_cycle_analysis`) and served at
+    ``GET /storms/{id}/cycles/{cycle}/analysis``. Nothing here is computed
+    for the view; every value is one the cycle already produced.
+    """
+
+    storm_id: str
+    cycle: str
+    lead_hours: list[int]
+    #: ``learned``, ``inverse_error``, ``synthetic`` or ``demo`` -- see
+    #: `DeterministicForecast.fusion`.
+    fusion: str
+    #: The weight each model got at each lead, in ``lead_hours`` order.
+    #: Flat rows for ``inverse_error``; empty when no real model ran.
+    fusion_weights_by_lead: dict[str, list[float]]
+    #: This cycle's environment vector (`data.features.FEATURE_NAMES`), the
+    #: same one drift monitoring samples. Empty when no gridded field was
+    #: available.
+    env_features: list[EnvFeatureOut]
+    #: ``diffusion`` (Anemoi-Spread) or ``climatological`` (its §10.1
+    #: fallback, flagged ``spread_fallback:`` on the cycle).
+    ensemble_basis: Literal["diffusion", "climatological"]
+    members: list[EnsembleMemberOut]
+    #: Whether ``GET .../fields`` has the gridded fields for this cycle.
+    has_fields: bool
+
+
+class FieldGridOut(BaseModel):
+    name: str
+    units: str
+    #: ``(len(lats), len(lons))``, north row first; ``None`` where the
+    #: source had no finite value.
+    values: list[list[float | None]]
+    min: float
+    max: float
+    #: Every value the same: a fixed placeholder, not a measurement (GFS
+    #: has no SST or ocean heat content; see `data.real_gridded`).
+    constant: bool
+
+
+class CycleFields(BaseModel):
+    """The storm-centred gridded fields a cycle's models read (0.25 deg),
+    for signed-in console users."""
+
+    storm_id: str
+    cycle: str
+    valid_time: datetime
+    #: Forecast hour of the NWP file: 6 for the live path's ``t-6`` ``f006``.
+    nwp_lead_hours: int
+    source: str
+    #: Grid point latitudes (north first) and longitudes (-180..180).
+    lats: list[float]
+    lons: list[float]
+    fields: list[FieldGridOut]
+
+
+class SatelliteImage(BaseModel):
+    """One GOES infrared band around the storm at a cycle's fix, for
+    signed-in console users. Imagery only: no model reads GOES yet."""
+
+    storm_id: str
+    cycle: str
+    satellite: str
+    channel: Literal["ir", "wv"]
+    band: int
+    wavelength_um: float
+    scan_start: datetime
+    center_lat: float
+    center_lon: float
+    #: Pixels a side; about ``pixel_km`` each near the sub-satellite point.
+    size: int
+    pixel_km: float
+    #: ``[lon, lat]`` of the top-left, top-right, bottom-right and
+    #: bottom-left pixels, from the scan's projection: where a map puts the
+    #: image. Empty when unknown.
+    corners: list[list[float]] = Field(default_factory=list)
+    #: Brightness temperature range the bytes scale over, K.
+    min_k: float
+    max_k: float
+    #: ``size * size`` bytes, base64, north row first: ``0..254`` maps
+    #: linearly onto ``min_k..max_k``; ``255`` is a pixel the quality flag
+    #: rejected.
+    data_b64: str
+
+
 class StormSummary(BaseModel):
     storm_id: str
     #: The storm's public name (e.g. "Fay"), when the source carries one --
@@ -441,6 +538,26 @@ class LeadCalibrationOut(BaseModel):
     verdict: str = Field(
         description="'too narrow', 'too wide', 'calibrated', or 'not enough data'"
     )
+
+
+class LeadEnsembleCalibrationOut(BaseModel):
+    """Spread-skill and the intensity rank histogram for one lead, over
+    audited cycles that kept their ensemble members
+    (`monitoring.calibration_audit.calibrate_ensemble`). Ratios are
+    spread / RMSE: near 1 is consistent with calibration, well below 1
+    with an over-confident ensemble."""
+
+    lead_hours: int
+    n_cases: int
+    track_spread_nm: float | None
+    track_rmse_nm: float | None
+    track_ratio: float | None
+    wind_spread_kt: float | None
+    wind_rmse_kt: float | None
+    wind_ratio: float | None
+    #: Where the observed intensity fell among the members, in equal bins
+    #: from below every member (first) to above every member (last).
+    wind_rank_histogram: list[int]
 
 
 class RetrainJobOut(BaseModel):

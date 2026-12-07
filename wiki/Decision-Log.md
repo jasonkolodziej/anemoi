@@ -993,6 +993,20 @@ Phase 1 of docs/multi_basin.md after its first training run (decision 57), track
 
 **Enforced by** `pnpm check`, `pnpm build`, a `wrangler deploy --dry-run`, and both Playwright suites (dev server, and the built Worker on workerd).
 
+### 72. Model internals for signed-in users — *console, api, monitoring*
+
+**Why.** Every cycle computed things nobody could see: each Skiron member (reduced to a cone and percentiles, then dropped), the weight fusion gave each model at each lead (averaged into one number), the environment vector (kept only for drift), and the gridded fields the models read (archived, never served). Without the members, the ensemble's calibration could only be judged by cone containment, which says whether a cone was right but not whether the ensemble was over-confident.
+
+**Decided.**
+- Keep them, without retraining anything. `DeterministicForecast.fusion_weights_by_lead`, `CycleOutput.members` and `CycleOutput.fields` carry what the cycle already computed. `RealState` stores a `CycleAnalysis` per cycle under `api/cycle-analysis/`, outside `api/cycles/` so the cycle listing never sees it; the fields are read back from the #214 input archive.
+- Serve them on three reads beside the cycle: `/analysis`, `/fields` and `/satellite` (GOES IR or WV around the fix, fetched from NOAA on first read and stored). They are signed-in only: the API Worker's `requiresSignedInUser` refuses them, like the Develop pages' reads, and the console page has a sign-in guard.
+- A **Model analysis** page per storm (`/storms/{id}/analysis`): member tracks coloured by peak category, a gridded field or GOES image under them, fusion weight by lead, and the environment vector. Placeholder inputs (GFS has no SST or ocean heat content) are labelled, not drawn as data.
+- The calibration audit scores each due lead against the stored members (spread, error, rank) and `/monitoring/ensemble-calibration` aggregates them into spread / RMSE and rank histograms per lead, drawn on the Monitoring page.
+
+**Not done.** Environment values aren't placed against their training distribution yet (drift has the reference; the page shows raw values). Cycles run before this have no analysis and no member scores; the page and the audit say so instead of guessing.
+
+**Enforced by** `tests/test_api_smoke.py`, `tests/test_cycle_provenance.py` (served from memory and after a restart; a satellite image fetched once), `tests/test_calibration_audit.py` (member scores, aggregation), `tests/test_real_gridded.py` (grid coordinates line up with the crop), `docker/api/test/routing.test.ts`, and `console/e2e/analysis.spec.ts` plus `develop-pages.spec.ts` on workerd.
+
 ---
 
 ## Implementation → rebrand

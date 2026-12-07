@@ -490,6 +490,22 @@ test.describe('signed in', () => {
 		expect(pageErrors).toEqual([]);
 	});
 
+	test('monitoring draws ensemble spread-skill and rank histograms by lead', async ({ page }) => {
+		const pageErrors: string[] = [];
+		page.on('pageerror', (err) => pageErrors.push(err.message));
+		await page.goto('/monitoring');
+		await expect(page.locator('svg[aria-label="Spread-skill ratio by lead time"]')).toBeVisible({ timeout: 10_000 });
+		await expect(page.locator('svg[aria-label^="Intensity rank histogram"]')).toHaveCount(7);
+		expect(pageErrors).toEqual([]);
+	});
+
+	test('monitoring still loads with an API that has no ensemble calibration', async ({ page }) => {
+		await serveInstead(page, '/v1/monitoring/ensemble-calibration', { status: 404, json: { detail: 'Not Found' } });
+		await page.goto('/monitoring');
+		await expect(page.getByText(/cone nominal \d+%/)).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByText(/these need a cycle's raw ensemble members/)).toBeVisible();
+	});
+
 	test('sources lists the data source registry', async ({ page }) => {
 		const pageErrors: string[] = [];
 		page.on('pageerror', (err) => pageErrors.push(err.message));

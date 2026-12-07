@@ -259,6 +259,10 @@ Every `StormSummary`/`StormDetail` now carries `basin` (the real two-letter ATCF
 
 Until #215 the live path fetched the `t` *analysis*: published ~t+3:30, two hours after the scheduled cycle runs, so a scheduled cycle's gridded models almost always fell back to "no real live feature" while the payload still said `nwp_cycle_lag_hours: 6`. `gdas_likely_unpublished` now judges the `f006` (normally published long before the cycle runs).
 
+### Model internals for signed-in users (#72)
+
+A cycle produces more than the served products show: every Skiron member, the weight fusion gave each model at each lead (`ConsensusFusion.weights`; `contributors` is their mean), the environment vector, and the gridded fields the models read. These used to be discarded once the products were built. `DeterministicForecast.fusion_weights_by_lead`, `CycleOutput.members` and `CycleOutput.fields` now keep them, `RealState` stores the analysis beside the served cycle (`api/cycle-analysis/`), and the fields come back from the per-run input archive (#214). The console's **Model analysis** page (`/storms/{id}/analysis`, signed-in only) draws them, with GOES imagery around the fix. No model was retrained for this: each value is one the cycle already computed. See [Decision Log #72](Decision-Log#72-model-internals-for-signed-in-users--console-api-monitoring).
+
 ### Dissemination payload
 
 ```json

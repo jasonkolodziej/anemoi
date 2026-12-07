@@ -56,6 +56,7 @@ using" restraint as the other #147 sources.
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
@@ -67,7 +68,17 @@ _S3_NS = {"s3": "http://s3.amazonaws.com/doc/2006-03-01/"}
 
 #: G18 = GOES-West (Pacific view), G19 = GOES-East (Atlantic/CONUS view,
 #: the real default -- this project's only trained basin is Atlantic).
-GOES_BUCKETS: dict[str, str] = {"G18": "noaa-goes18", "G19": "noaa-goes19"}
+#: G16 and G17 held those slots before them; `satellite_for` picks them
+#: for imagery of older cycles.
+GOES_BUCKETS: dict[str, str] = {
+    "G16": "noaa-goes16", "G17": "noaa-goes17", "G18": "noaa-goes18", "G19": "noaa-goes19",
+}
+
+#: When each satellite took over its slot (NOAA's operational dates):
+#: GOES-East was G16 until G19 on 2025-04-07; GOES-West was G17 until G18
+#: on 2023-01-04.
+_GOES_EAST_G19_FROM = datetime(2025, 4, 7)
+_GOES_WEST_G18_FROM = datetime(2023, 1, 4)
 
 #: Real ABI band assignments (NOAA GOES-R Product User Guide, a public,
 #: documented instrument spec -- not guessed).
@@ -238,3 +249,91 @@ def fetch_real_satellite_crop(
     # already validates the channel count, no need to assert it again here.
     channels = np.stack([ir, wv, vis, sst_k - 273.15, rain], axis=0)
     return SatelliteCrop(storm_id=storm_id, valid_time=valid_time, channels=channels)
+
+
+#: Channels the console's satellite view offers: band, wavelength.
+DISPLAY_CHANNELS: dict[str, tuple[int, float]] = {
+    "ir": (GOES_IR_CHANNEL, 11.2),
+    "wv": (GOES_WV_CHANNEL, 6.9),
+}
+
+#: Full-disk pixel spacing of the IR and water-vapour bands at nadir.
+DISPLAY_PIXEL_KM = 2.0
+
+
+def satellite_for(basin: str, valid_time: datetime) -> str:
+    """The operational GOES satellite viewing ``basin`` at ``valid_time``:
+    GOES-West for the Eastern and Central Pacific, GOES-East otherwise."""
+    naive = valid_time.replace(tzinfo=None)
+    if basin in {"EP", "CP"}:
+        return "G18" if naive >= _GOES_WEST_G18_FROM else "G17"
+    return "G19" if naive >= _GOES_EAST_G19_FROM else "G16"
+
+
+@dataclass(frozen=True, slots=True)
+class GoesImage:
+    """One band of a GOES full-disk scan, cropped around a storm for
+    display. Not a model input: no model reads GOES yet."""
+
+    satellite: str
+    band: int
+    #: Brightness temperature, K; NaN where the quality flag isn't good.
+    values: np.ndarray
+    scan_start: datetime
+    url: str
+    #: ``(lon, lat)`` of the crop's top-left, top-right, bottom-right and
+    #: bottom-left pixel centres, from the scan's own projection -- what a
+    #: map needs to place the image.
+    corners: tuple[tuple[float, float], ...] = ()
+
+
+def _crop_corners(
+    ds: Any, center_lat: float, center_lon: float, size: int,
+) -> tuple[tuple[float, float], ...]:
+    """The lon/lat of the crop's four corner pixels (see `GoesImage`)."""
+    import pyproj  # noqa: PLC0415
+
+    proj_attrs = ds["goes_imager_projection"].attrs
+    geos = pyproj.CRS.from_dict({
+        "proj": "geos", "h": proj_attrs["perspective_point_height"],
+        "a": proj_attrs["semi_major_axis"], "b": proj_attrs["semi_minor_axis"],
+        "lon_0": proj_attrs["longitude_of_projection_origin"],
+        "sweep": proj_attrs["sweep_angle_axis"],
+    })
+    to_lonlat = pyproj.Transformer.from_crs(geos, "EPSG:4326", always_xy=True)
+    height = proj_attrs["perspective_point_height"]
+    yi, xi = _pixel_index(ds, center_lat, center_lon)
+    half = size // 2
+    x = ds["x"].to_numpy()
+    y = ds["y"].to_numpy()
+    x0, x1 = x[xi - half], x[xi - half + size - 1]
+    y0, y1 = y[yi - half], y[yi - half + size - 1]
+    corners = []
+    for cx, cy in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+        lon, lat = to_lonlat.transform(float(cx) * height, float(cy) * height)
+        corners.append((round(float(lon), 4), round(float(lat), 4)))
+    return tuple(corners)
+
+
+def fetch_goes_image(
+    valid_time: datetime, center_lat: float, center_lon: float, *,
+    channel: str = "ir", satellite: str = "G19", size: int = 256,
+) -> GoesImage:
+    """A ``size x size`` crop of one infrared band (``ir`` or ``wv`` in
+    `DISPLAY_CHANNELS`) from the scan nearest ``valid_time``. Wider than
+    the model crop (64 px) so a whole storm fits: about 2 km a pixel near
+    the sub-satellite point, coarser toward the limb."""
+    if channel not in DISPLAY_CHANNELS:
+        raise GoesFetchError(
+            f"unknown channel {channel!r}; expected one of {tuple(DISPLAY_CHANNELS)}"
+        )
+    band, _ = DISPLAY_CHANNELS[channel]
+    require_goes_deps()
+    url = _find_real_scan(satellite, "ABI-L2-CMIPF", valid_time, channel=band)
+    ds = _lazy_open(url)
+    values = _crop_variable(ds, "CMI", center_lat, center_lon, size)
+    return GoesImage(
+        satellite=satellite, band=band, values=values,
+        scan_start=_parse_scan_start(url.rsplit("/", 1)[1]), url=url,
+        corners=_crop_corners(ds, center_lat, center_lon, size),
+    )

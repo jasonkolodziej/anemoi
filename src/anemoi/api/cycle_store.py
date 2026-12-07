@@ -63,6 +63,65 @@ def load_cycle_result(store: CheckpointStore, storm_id: str, label: str) -> sche
     return schemas.CycleResult.model_validate_json(_get_text(store, cycle_key(storm_id, label)))
 
 
+#: The signed-in analysis view of each served cycle (`schemas.CycleAnalysis`),
+#: apart from ``api/cycles/`` so the cycle listing never sees it.
+ANALYSIS_PREFIX = "api/cycle-analysis/"
+
+
+def analysis_key(storm_id: str, label: str) -> str:
+    return f"{ANALYSIS_PREFIX}{storm_id}/{label}.json"
+
+
+def save_cycle_analysis(store: CheckpointStore, analysis: schemas.CycleAnalysis) -> None:
+    _put_text(store, analysis_key(analysis.storm_id, analysis.cycle), analysis.model_dump_json())
+
+
+def load_cycle_analysis(
+    store: CheckpointStore, storm_id: str, label: str,
+) -> schemas.CycleAnalysis | None:
+    """``None`` for a cycle stored before the analysis was kept."""
+    key = analysis_key(storm_id, label)
+    if not store.exists(key):
+        return None
+    return schemas.CycleAnalysis.model_validate_json(_get_text(store, key))
+
+
+#: GOES images already fetched for a cycle, so each is fetched once.
+SATELLITE_PREFIX = "api/cycle-satellite/"
+
+
+def satellite_key(storm_id: str, label: str, channel: str) -> str:
+    return f"{SATELLITE_PREFIX}{storm_id}/{label}/{channel}.json"
+
+
+def save_satellite_image(store: CheckpointStore, image: schemas.SatelliteImage) -> None:
+    _put_text(store, satellite_key(image.storm_id, image.cycle, image.channel),
+              image.model_dump_json())
+
+
+def load_satellite_image(
+    store: CheckpointStore, storm_id: str, label: str, channel: str,
+) -> schemas.SatelliteImage | None:
+    key = satellite_key(storm_id, label, channel)
+    if not store.exists(key):
+        return None
+    return schemas.SatelliteImage.model_validate_json(_get_text(store, key))
+
+
+def load_cycle_fields(store: CheckpointStore, result: schemas.CycleResult):
+    """The gridded fields `save_cycle_inputs` archived for this run, or
+    ``None`` when it had none (or predates #214)."""
+    from ..data.gridded_cache import load_cached_fields
+
+    key = cycle_inputs_prefix(result) + "fields.npz"
+    if not store.exists(key):
+        return None
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "fields.npz"
+        store.download(f"s3://{store.config.bucket}/{key}", path)
+        return load_cached_fields(path)
+
+
 def list_cycle_labels(store: CheckpointStore) -> dict[str, set[str]]:
     """Every stored cycle label, by storm -- one listing, no downloads."""
     index: dict[str, set[str]] = {}
