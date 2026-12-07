@@ -967,7 +967,7 @@ Phase 1 of docs/multi_basin.md after its first training run (decision 57), track
 
 **Left as is.** `/v1/monitoring/skew` stays public at the Worker, because the public storm page reads it. Drift, calibration and retraining still need a signed-in console user there (`routing.ts`).
 
-**Enforced by** `tests/test_api_auth.py` and `docker/api/test/containerAuth.test.ts`.
+**Enforced by** `tests/test_api_auth.py`, `docker/api/test/containerAuth.test.ts`, and `.github/scripts/check-api-auth.sh` against the built image in CI.
 
 ### 71. The console moves to SvelteKit 3 — *console, deploy*
 

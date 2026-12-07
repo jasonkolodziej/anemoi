@@ -249,6 +249,12 @@ jobs:
           EXPECT_GIT_SHA: ${{ github.sha }}
         run: .github/scripts/smoke-test-image.sh anemoi-api:ci api
 
+      - name: Check who the API image lets in
+        # The container's own auth (Corgea scan, #265): /internal and /debug
+        # only with the Worker's token, /v1 behind the token or the API
+        # key, and fail-closed with neither configured.
+        run: .github/scripts/check-api-auth.sh anemoi-api:ci
+
   deploy:
     name: "Deploy to production: ${{ needs.changes.outputs.plan }}"
     needs: [changes, test-console, test-api]
