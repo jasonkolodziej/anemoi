@@ -47,8 +47,9 @@ Two credentials, both compared in constant time (`hmac.compare_digest`):
 With neither variable set, the demo state (local development) leaves every
 route open. The real state (`ANEMOI_API_REAL_STATE`) fails closed instead:
 every route except `/v1/health` refuses with 403 until one is set. Once
-either is set, `/v1/storms`, `/v1/registry`, `/v1/monitoring` and
-`/v1/retraining` accept either header. `/internal/*` (and
+either is set, every `/v1` route but `/v1/health` (storms, registry,
+monitoring, retraining, models, sources, schedule, the stream) accepts
+either header. `/internal/*` (and
 `/debug/last-deterministic-error` under `ANEMOI_API_DEBUG`) accepts only the
 internal token, and answers 404 without it.
 

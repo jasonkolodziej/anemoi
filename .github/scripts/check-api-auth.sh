@@ -26,6 +26,7 @@ start
 expect "403" "$(code GET /v1/storms)" "storms refused (fail closed)"
 expect "403" "$(code POST /v1/storms/AL012026/cycles -H "X-Anemoi-Run-Source: scheduled")" "cycle run refused (fail closed)"
 expect "200" "$(code GET /v1/health)" "health open"
+expect "403" "$(code GET /v1/sources)" "sources refused (fail closed)"
 expect "403" "$(code POST $AUDIT)" "internal refused (fail closed)"
 expect "403" "$(code GET $DBG)" "debug refused (fail closed)"
 
@@ -34,6 +35,10 @@ start -e ANEMOI_INTERNAL_TOKEN=tok
 expect "401" "$(code GET /v1/storms)" "storms without a credential"
 expect "401" "$(code GET /v1/storms "${BAD[@]}")" "storms with a wrong token"
 expect "200" "$(code GET /v1/storms "${T[@]}")" "storms with the token"
+for p in /v1/models /v1/sources "/v1/schedule?date=2026-09-01"; do
+  expect "401" "$(code GET "$p")" "$p without a credential"
+  expect "200" "$(code GET "$p" "${T[@]}")" "$p with the token"
+done
 expect "404" "$(code POST $AUDIT)" "internal without token"
 expect "404" "$(code POST $AUDIT "${BAD[@]}")" "internal with a wrong token"
 got=$(code POST $AUDIT "${T[@]}"); [[ $got != 401 && $got != 403 && $got != 404 ]] && echo "  ok   $got  internal with the token gets past auth" || { echo "  FAIL $got internal with the token"; fail=1; }

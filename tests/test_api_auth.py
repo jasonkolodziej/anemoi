@@ -104,7 +104,8 @@ def test_the_real_api_fails_closed_with_no_credential_configured(client, monkeyp
     monkeypatch.setattr("anemoi.data.live_atcf.fetch_live_tracks", lambda: [])
     c = client()
     for path in ("/v1/storms", "/v1/monitoring/drift", "/v1/monitoring/calibration",
-                 "/v1/retraining/triggers", "/v1/registry"):
+                 "/v1/retraining/triggers", "/v1/registry", "/v1/models", "/v1/sources",
+                 "/v1/schedule?date=2026-09-01"):
         assert c.get(path).status_code == 403, path
     assert c.post("/v1/storms/AL012026/cycles", json={"cycle": "20260901_06Z"}).status_code == 403
     assert c.get("/v1/health").status_code == 200
@@ -140,3 +141,12 @@ def test_debug_mode_never_returns_a_traceback(client, monkeypatch):
     r = TestClient(app, raise_server_exceptions=False).get("/v1/boom")
     assert r.status_code == 500
     assert "secret path" not in r.text and "Traceback" not in r.text
+
+
+def test_the_catalog_sources_and_schedule_need_a_credential_once_one_is_set(client, monkeypatch):
+    monkeypatch.setenv("ANEMOI_INTERNAL_TOKEN", "tok")
+    c = client()
+    for path in ("/v1/models", "/v1/sources", "/v1/schedule?date=2026-09-01"):
+        assert c.get(path).status_code == 401, path
+        assert c.get(path, headers={TOKEN: "tok"}).status_code == 200, path
+    assert c.get("/v1/health").status_code == 200  # polled with no credential
