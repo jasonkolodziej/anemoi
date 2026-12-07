@@ -969,6 +969,8 @@ Phase 1 of docs/multi_basin.md after its first training run (decision 57), track
 
 **Left as is.** `/v1/monitoring/skew` stays public at the Worker, because the public storm page reads it. Drift, calibration and retraining still need a signed-in console user there (`routing.ts`).
 
+**Also from the scan.** The MLflow image pins SQLAlchemy below 2.1. MLflow 2.x crashed at start under 2.1, which the new HEALTHCHECK found.
+
 **Enforced by** `tests/test_api_auth.py`, `docker/api/test/containerAuth.test.ts`, and `.github/scripts/check-api-auth.sh` against the built image in CI.
 
 ### 71. The console moves to SvelteKit 3 — *console, deploy*

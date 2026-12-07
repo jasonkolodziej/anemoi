@@ -8,8 +8,12 @@
 # surprises.
 FROM python:3.12-slim
 
+# sqlalchemy <2.1: MLflow 2.x imports sqlalchemy.pool.FallbackAsyncAdaptedQueuePool,
+# which 2.1 removed, so the server died at start (found by the HEALTHCHECK
+# below). The repo's own lock is on 2.0 too.
 RUN pip install --no-cache-dir \
     "mlflow>=2.12,<3" \
+    "sqlalchemy>=2.0,<2.1" \
     psycopg2-binary \
     boto3
 
