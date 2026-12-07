@@ -71,7 +71,10 @@ def client(tmp_path, hurdat2_file, monkeypatch):
 
     from anemoi.api.main import app
 
-    return TestClient(app)
+    # The real API fails closed without a credential; the Worker always
+    # sends its internal token, so these clients do too.
+    monkeypatch.setenv("ANEMOI_INTERNAL_TOKEN", "worker-token")
+    return TestClient(app, headers={"X-Anemoi-Internal-Token": "worker-token"})
 
 
 def test_real_state_lists_the_real_hurdat2_storm(client):

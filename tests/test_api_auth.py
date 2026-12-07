@@ -95,3 +95,48 @@ def test_comparisons_are_constant_time(monkeypatch):
     monkeypatch.delenv("ANEMOI_INTERNAL_TOKEN", raising=False)
     deps.require_api_key(x_anemoi_api_key="k", x_anemoi_internal_token=None)
     assert calls
+
+
+def test_the_real_api_fails_closed_with_no_credential_configured(client, monkeypatch):
+    """Real data and neither the token nor the key set: every guarded route
+    refuses, like /internal; health stays open for the smoke test."""
+    monkeypatch.setenv("ANEMOI_API_REAL_STATE", "1")
+    monkeypatch.setattr("anemoi.data.live_atcf.fetch_live_tracks", lambda: [])
+    c = client()
+    for path in ("/v1/storms", "/v1/monitoring/drift", "/v1/monitoring/calibration",
+                 "/v1/retraining/triggers", "/v1/registry"):
+        assert c.get(path).status_code == 403, path
+    assert c.post("/v1/storms/AL012026/cycles", json={"cycle": "20260901_06Z"}).status_code == 403
+    assert c.get("/v1/health").status_code == 200
+
+
+def test_the_worker_headers_are_believed_only_with_its_token(monkeypatch):
+    from anemoi.api.deps import from_worker
+
+    for var in ("ANEMOI_INTERNAL_TOKEN", "ANEMOI_API_REAL_STATE"):
+        monkeypatch.delenv(var, raising=False)
+    assert from_worker(None) is True  # demo, nothing configured: local use
+    monkeypatch.setenv("ANEMOI_API_REAL_STATE", "1")
+    assert from_worker(None) is False
+    monkeypatch.setenv("ANEMOI_INTERNAL_TOKEN", "tok")
+    assert from_worker("tok") is True
+    assert from_worker("nope") is False
+    assert from_worker(None) is False
+
+
+def test_debug_mode_never_returns_a_traceback(client, monkeypatch):
+    """ANEMOI_API_DEBUG used to switch on Starlette's debug mode, which sent
+    any unhandled exception's traceback to whoever made the request."""
+    monkeypatch.setenv("ANEMOI_API_DEBUG", "1")
+    from anemoi.api.main import create_app
+
+    app = create_app()
+    assert app.debug is False
+
+    @app.get("/v1/boom")
+    def boom():
+        raise RuntimeError("secret path /app/src/anemoi/x.py")
+
+    r = TestClient(app, raise_server_exceptions=False).get("/v1/boom")
+    assert r.status_code == 500
+    assert "secret path" not in r.text and "Traceback" not in r.text

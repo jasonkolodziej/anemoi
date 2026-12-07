@@ -31,8 +31,9 @@ CORS defaults to `http://localhost:5173` (a SvelteKit dev server); override
 with `ANEMOI_API_CORS_ORIGINS`. Auth is `X-Anemoi-Api-Key`, checked when
 `ANEMOI_API_KEY` is set, or `X-Anemoi-Internal-Token`, checked when
 `ANEMOI_INTERNAL_TOKEN` is set (the Worker sends it on everything it
-forwards). `/internal/*` takes only the internal token and, with the real
-state and no token configured, refuses with 403. Details in
+forwards). `/internal/*` takes only the internal token. With the real state
+and neither credential configured, everything but `/v1/health` refuses with
+403; the demo state stays open for local use. Details in
 [`docs/api.md`](../docs/api.md#authentication-and-versioning).
 
 `/docs` is FastAPI's stock Swagger UI, unstyled, unchanged. `/redoc` is a

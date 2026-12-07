@@ -19,7 +19,7 @@ from ...inference.cycle import CycleError
 from ...inference.scheduler import DEFAULT_ENSEMBLE_MEMBERS
 from .. import convert, schemas
 from ..cycle_policy import MANUAL, REQUIRE_CALLER_ENV, SCHEDULED, CycleConflict, RunRequest
-from ..deps import require_api_key, state_dependency
+from ..deps import from_worker, require_api_key, state_dependency
 
 router = APIRouter(prefix="/storms", tags=["storms"], dependencies=[Depends(require_api_key)])
 
@@ -99,12 +99,16 @@ def run_cycle(
     state=Depends(state_dependency),
     x_anemoi_user_id: str | None = Header(default=None),
     x_anemoi_run_source: str | None = Header(default=None),
+    trusted: bool = Depends(from_worker),
 ):
     coastline = (
         (body.coastline_lat, body.coastline_lon)
         if body.coastline_lat is not None and body.coastline_lon is not None
         else None
     )
+    if not trusted:
+        # Only the Worker may say who is running this or that the schedule is.
+        x_anemoi_user_id = x_anemoi_run_source = None
     source = SCHEDULED if x_anemoi_run_source == SCHEDULED else MANUAL
     if source == MANUAL and x_anemoi_user_id is None and os.environ.get(REQUIRE_CALLER_ENV):
         # The Worker resolves every cycle POST to a user before forwarding it

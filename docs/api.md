@@ -44,12 +44,20 @@ Two credentials, both compared in constant time (`hmac.compare_digest`):
   header to every request it forwards to the container, after dropping any
   copy the caller sent (`docker/api/src/containerAuth.ts`).
 
-With neither variable set every route is open, for local development. Once
-either is set, `/v1/storms`, `/v1/monitoring` and `/v1/retraining` accept
-either header. `/internal/*` (and `/debug/last-deterministic-error` under
-`ANEMOI_API_DEBUG`) accepts only the internal token, and answers 404 without
-it. With the real state (`ANEMOI_API_REAL_STATE`) and no token set, those
-routes refuse with 403 rather than open: they write cycles and archive data.
+With neither variable set, the demo state (local development) leaves every
+route open. The real state (`ANEMOI_API_REAL_STATE`) fails closed instead:
+every route except `/v1/health` refuses with 403 until one is set. Once
+either is set, `/v1/storms`, `/v1/registry`, `/v1/monitoring` and
+`/v1/retraining` accept either header. `/internal/*` (and
+`/debug/last-deterministic-error` under `ANEMOI_API_DEBUG`) accepts only the
+internal token, and answers 404 without it.
+
+The Worker's own headers on a cycle run, `X-Anemoi-Run-Source: scheduled`
+and `X-Anemoi-User-Id`, are believed only on a request carrying the internal
+token (or, with no token configured, in the demo state). An API-key caller's
+copies are ignored, so it can't pose as the scheduler or as an operator.
+`ANEMOI_API_DEBUG` adds the debug route only; it never makes an unhandled
+error return its traceback.
 Which public routes need a signed-in console user is the Worker's decision
 (`routing.ts`); `/v1/monitoring/skew` stays public because the storm page
 reads it. `/v1` is

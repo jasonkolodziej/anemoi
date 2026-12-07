@@ -3,7 +3,7 @@
 # itself rather than TestClient: three credential setups, each a fresh
 # container in real mode, with ANEMOI_API_DEBUG on so /debug exists.
 #
-#   1  nothing set      /v1 open; /internal and /debug refused (403, fail closed)
+#   1  nothing set      everything but /v1/health refused (403, fail closed)
 #   2  internal token   /v1 needs it; /internal and /debug take only it (404 otherwise)
 #   3  token + API key  the key opens /v1, never /internal or /debug
 #
@@ -23,7 +23,9 @@ AUDIT=/v1/internal/calibration-audit; DBG=/debug/last-deterministic-error
 
 echo "1) nothing configured (real state)"
 start
-expect "200" "$(code GET /v1/storms)" "storms open"
+expect "403" "$(code GET /v1/storms)" "storms refused (fail closed)"
+expect "403" "$(code POST /v1/storms/AL012026/cycles -H "X-Anemoi-Run-Source: scheduled")" "cycle run refused (fail closed)"
+expect "200" "$(code GET /v1/health)" "health open"
 expect "403" "$(code POST $AUDIT)" "internal refused (fail closed)"
 expect "403" "$(code GET $DBG)" "debug refused (fail closed)"
 
@@ -43,6 +45,7 @@ echo "3) token + ANEMOI_API_KEY=key"
 start -e ANEMOI_INTERNAL_TOKEN=tok -e ANEMOI_API_KEY=key
 expect "200" "$(code GET /v1/storms "${K[@]}")" "storms with the API key"
 expect "200" "$(code GET /v1/monitoring/drift "${K[@]}")" "monitoring with the API key"
+expect "401" "$(code POST /v1/storms/AL012026/cycles "${K[@]}" -H "X-Anemoi-Run-Source: scheduled" -H "Content-Type: application/json" --data '{"cycle":"20260901_06Z"}')" "API key claiming the schedule: treated as an anonymous manual run"
 expect "404" "$(code POST $AUDIT "${K[@]}")" "internal with only the API key"
 expect "404" "$(code GET $DBG "${K[@]}")" "debug with only the API key"
 

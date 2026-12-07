@@ -63,16 +63,37 @@ def require_api_key(
     x_anemoi_api_key: str | None = Header(default=None),
     x_anemoi_internal_token: str | None = Header(default=None),
 ) -> None:
-    """Every public route: the API key or the Worker's internal token."""
-    expected = os.environ.get("ANEMOI_API_KEY")
+    """Every public route: the API key or the Worker's internal token.
+    Open with neither configured only in the demo state (local use); with
+    the real state it fails closed, like ``require_internal_caller``."""
+    expected = os.environ.get("ANEMOI_API_KEY") or None
     token = _internal_token()
     if expected is None and token is None:
+        if os.environ.get("ANEMOI_API_REAL_STATE"):
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                "the real API needs ANEMOI_INTERNAL_TOKEN or ANEMOI_API_KEY set",
+            )
         return  # auth disabled for local/demo use
     if token is not None and _matches(x_anemoi_internal_token, token):
         return
     if expected is not None and _matches(x_anemoi_api_key, expected):
         return
     raise HTTPException(status.HTTP_401_UNAUTHORIZED, "invalid or missing X-Anemoi-Api-Key")
+
+
+def from_worker(
+    x_anemoi_internal_token: str | None = Header(default=None),
+) -> bool:
+    """Whether the Worker's own headers (``X-Anemoi-User-Id``,
+    ``X-Anemoi-Run-Source``) can be believed on this request: it carries the
+    internal token. With no token configured, only the demo state believes
+    them (local use); an API-key caller never can, or it could claim to be
+    the scheduler or any user."""
+    token = _internal_token()
+    if token is None:
+        return not os.environ.get("ANEMOI_API_REAL_STATE")
+    return _matches(x_anemoi_internal_token, token)
 
 
 def require_internal_caller(

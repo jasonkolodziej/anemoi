@@ -211,7 +211,10 @@ def client(tmp_path, monkeypatch):
     )
     from anemoi.api.main import app
 
-    yield TestClient(app)
+    # The real API fails closed without a credential; the Worker always
+    # sends its internal token, so these clients do too.
+    monkeypatch.setenv("ANEMOI_INTERNAL_TOKEN", "worker-token")
+    yield TestClient(app, headers={"X-Anemoi-Internal-Token": "worker-token"})
     real_state._REAL_STATE = None
 
 
