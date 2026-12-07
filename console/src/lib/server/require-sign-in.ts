@@ -1,7 +1,7 @@
 import { redirect } from "@sveltejs/kit";
 import type { Guard } from "svelte-guard";
 import type { ServerLoad } from "@sveltejs/kit";
-import { loginHref } from "$lib/auth-return";
+import { loginHref } from "#lib/auth-return.ts";
 
 /**
  * A route guard (svelte-guard, see hooks.server.ts) for pages only a

@@ -15,7 +15,7 @@
 	 * wire up for something this simple.
 	 */
 	import { page } from '$app/state';
-	import { cn } from '$lib/utils';
+	import { cn } from '#lib/utils.ts';
 
 	interface SectionPage {
 		slug: string;

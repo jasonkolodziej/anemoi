@@ -1,4 +1,4 @@
-import sections from '$lib/wiki-content/sections.json';
+import sections from '#lib/wiki-content/sections.json';
 import type { LayoutLoad } from './$types';
 
 // The root layout sets ssr=false app-wide (the rest of this console is a

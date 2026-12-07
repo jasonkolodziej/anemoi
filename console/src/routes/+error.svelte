@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import HurricaneIcon from '$lib/components/anemoi/HurricaneIcon.svelte';
+	import HurricaneIcon from '#lib/components/anemoi/HurricaneIcon.svelte';
 </script>
 
 <div class="mx-auto flex max-w-lg flex-col items-center gap-4 px-6 py-24 text-center">

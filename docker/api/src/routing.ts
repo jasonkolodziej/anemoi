@@ -59,8 +59,10 @@ export function requiresSignedInUser(pathname: string): boolean {
 }
 
 /** Maintenance routes only this Worker's own cron calls, through the
- * container binding directly -- never reachable from the public route. */
-const INTERNAL_RE = /^\/v1\/internal(\/|$)/i;
+ * container binding directly -- never reachable from the public route.
+ * `/debug/*` too: the container serves it only under ANEMOI_API_DEBUG, and
+ * the public route would otherwise forward it with the container token. */
+const INTERNAL_RE = /^\/(v1\/internal|debug)(\/|$)/i;
 
 /** Checked on the decoded path: the container's router decodes it too, so
  * `/v1/%69nternal/...` would otherwise slip past a raw-path match. An

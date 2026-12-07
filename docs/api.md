@@ -36,8 +36,34 @@ exposes those as a sibling `products` field rather than folding them in, so
 
 ## Authentication and versioning
 
-A single static header, `X-Anemoi-Api-Key`, checked only when
-`ANEMOI_API_KEY` is set — disabled by default for local development. `/v1` is
+Two credentials, both compared in constant time (`hmac.compare_digest`):
+
+- `X-Anemoi-Api-Key`, checked against `ANEMOI_API_KEY` when that is set.
+- `X-Anemoi-Internal-Token`, checked against `ANEMOI_INTERNAL_TOKEN`. In the
+  deployment the Worker sets this to its `INTERNAL_PROXY_SECRET` and adds the
+  header to every request it forwards to the container, after dropping any
+  copy the caller sent (`docker/api/src/containerAuth.ts`).
+
+With neither variable set, the demo state (local development) answers only
+callers on the same machine (loopback or a Unix socket, read from the
+connection's peer address, not a header); anyone else gets 401, so a demo
+server bound to a public interface can't be driven remotely. The real state (`ANEMOI_API_REAL_STATE`) fails closed instead:
+every route except `/v1/health` refuses with 403 until one is set. Once
+either is set, every `/v1` route but `/v1/health` (storms, registry,
+monitoring, retraining, models, sources, schedule, the stream) accepts
+either header. `/internal/*` (and
+`/debug/last-deterministic-error` under `ANEMOI_API_DEBUG`) accepts only the
+internal token, and answers 404 without it.
+
+The Worker's own headers on a cycle run, `X-Anemoi-Run-Source: scheduled`
+and `X-Anemoi-User-Id`, are believed only on a request carrying the internal
+token (or, with no token configured, in the demo state). An API-key caller's
+copies are ignored, so it can't pose as the scheduler or as an operator.
+`ANEMOI_API_DEBUG` adds the debug route only; it never makes an unhandled
+error return its traceback.
+Which public routes need a signed-in console user is the Worker's decision
+(`routing.ts`); `/v1/monitoring/skew` stays public because the storm page
+reads it. `/v1` is
 a path prefix, not a header negotiation, matching how the rest of the system
 already treats a version as part of an identifier (MLflow experiment names,
 run tags) rather than metadata. A breaking response-shape change ships as

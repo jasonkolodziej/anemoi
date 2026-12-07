@@ -3,7 +3,7 @@
 	 * The cookie banner: shown on a visitor's first page, and again from
 	 * "Cookie settings" in the site footer (`site-footer.svelte`) or the
 	 * mobile menu (`mobile-sidebar.svelte`). Until they choose, nothing
-	 * optional is stored or loaded (`$lib/consent.svelte`).
+	 * optional is stored or loaded (`#lib/consent.svelte.ts`).
 	 *
 	 * "Accept all" and "Necessary only" are the same size, side by side, so
 	 * refusing is as easy as agreeing. "Choose" opens a toggle per category.
@@ -16,8 +16,8 @@
 	 * already chose.
 	 */
 	import { onMount } from 'svelte';
-	import { Button } from '$lib/components/ui/button';
-	import { consent } from '$lib/consent.svelte';
+	import { Button } from '#lib/components/ui/button/index.ts';
+	import { consent } from '#lib/consent.svelte.ts';
 
 	let mounted = $state(false);
 	onMount(() => (mounted = true));

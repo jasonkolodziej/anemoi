@@ -124,6 +124,7 @@ docker/
 ├── api/                   anemoi-api-real: Cloudflare Worker + Container (wrangler.jsonc)
 │   └── src/
 │       ├── index.ts         front door: API-key/console auth, rate limit, KV read-through, cron
+│       ├── containerAuth.ts adds the X-Anemoi-Internal-Token the container trusts; constant-time compare
 │       ├── routing.ts       decoded-path route matching; the Workflow's reading of API answers (#212)
 │       ├── readCache.ts     KV read cache: storms, cycles, health, schedule, skew (#206, #212)
 │       ├── cycleWorkflow.ts anemoi-cycle Workflow: one durable step per storm's cycle (#208)
@@ -132,12 +133,14 @@ docker/
 │       └── ../test/         `pnpm test`: routing and read-cache rules under plain Node
 ├── cloud-run-training/    Cloud Run job + Workflows definition for real training runs
 └── mlflow/                MLflow tracking server (Postgres backend, R2 artifacts)
-console/                   SvelteKit console on Cloudflare Workers (anemoi.systems)
+console/                   SvelteKit 3 console on Cloudflare Workers (anemoi.systems); imports src/lib as #lib
 ├── src/routes/            storms, storms/[stormId], models, sources, registry, monitoring,
 │                          retraining, docs, auth, profile; api/[...path] proxies to anemoi-api-real
 ├── src/lib/               api client, components/anemoi (ConeMap, RIFlagBanner, system/, …),
 │                          lastKnown.ts (last-seen data per page, #207), poll.ts, utils.ts,
-│                          geo.ts (antimeridian-safe longitudes, #239), notify.ts (toasts)
+│                          geo.ts (antimeridian-safe longitudes, #239), notify.ts (toasts),
+│                          server/bindings.ts (Worker bindings from cloudflare:workers)
+├── src/env.ts             environment variables the app reads ($app/env/*)
 ├── scripts/sync-wiki.mjs  renders ../wiki into /docs at build time
 ├── migrations/            D1 schema (auth, API keys, cycle_runs)
 └── e2e/                   Playwright suites
@@ -147,6 +150,7 @@ wiki/                      source of the GitHub wiki, published on merge by .git
 │                          graphify (knowledge graph) · build-training-image · sync-issue-to-project
 └── scripts/               deploy-plan.sh (what to test/deploy), publish-wiki.sh,
                            smoke-test-image.sh (start an image before it ships),
+                           check-api-auth.sh (who the built API image lets in),
                            build-graph.sh + commit-graph.sh (graphify-out/ rebuild)
 graphify-out/              code knowledge graph for agents, rebuilt by CI (see below)
 ```

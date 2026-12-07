@@ -3,7 +3,7 @@ import type { Component, ComponentProps, Snippet } from "svelte";
 import type {
 	RenderComponentConfig,
 	RenderSnippetConfig,
-} from "$lib/components/ui/data-table/render-helpers";
+} from "#lib/components/ui/data-table/render-helpers.ts";
 
 /**
  * @name Mandatory
@@ -111,9 +111,9 @@ export type GenericViewableContent =
  * @example
  * ```svelte
  * <script lang="ts">
- *		import type { ExtractGenericViewableContent, GenericViewableContent } from "$lib/utilities/generics";
- *		import type { PrimitiveDivAttributes } from "$lib/utils";
- *		import { GenericRenderer } from "$lib/components/ui/generic-renderer/index.ts";
+ *		import type { ExtractGenericViewableContent, GenericViewableContent } from "#lib/utilities/generics.ts";
+ *		import type { PrimitiveDivAttributes } from "#lib/utils.ts";
+ *		import { GenericRenderer } from "#lib/components/ui/generic-renderer/index.ts";
  *		type $$Props = {
  *			readonly id: string;
  *			actions?: ExtractGenericViewableContent<GenericViewableContent>;
@@ -225,7 +225,7 @@ export interface IProps extends Record<PropertyKey, unknown> {}
  * @example
  * ```svelte
  * <script lang="ts">
- *		import type { InheritedSnippetProps } from "$lib/utilities/generics";
+ *		import type { InheritedSnippetProps } from "#lib/utilities/generics.ts";
  *		type $$Props = {
  *			readonly id: string;
  *			actions?: InheritedSnippetProps<{ readonly id: string }>;

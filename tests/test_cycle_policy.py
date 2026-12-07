@@ -206,7 +206,10 @@ def client(tmp_path, monkeypatch, s3):
     )
     from anemoi.api.main import app
 
-    yield TestClient(app)
+    # The real API fails closed without a credential; the Worker always
+    # sends its internal token, so these clients do too.
+    monkeypatch.setenv("ANEMOI_INTERNAL_TOKEN", "worker-token")
+    yield TestClient(app, headers={"X-Anemoi-Internal-Token": "worker-token"})
     real_state._REAL_STATE = None
 
 
@@ -321,6 +324,17 @@ def test_the_image_refuses_a_manual_run_with_no_caller(client, monkeypatch):
     assert r.status_code == 401
     assert _post(client, "20260901_06Z", SCHED).status_code == 201
     assert _post(client, "20260901_12Z", USER).status_code == 201
+
+
+def test_only_the_worker_may_claim_the_schedule_or_a_user(client, monkeypatch):
+    """An API-key caller's run-source and user headers are ignored: otherwise
+    it could pose as the scheduler, or as an operator, and skip the rules."""
+    monkeypatch.setenv("ANEMOI_REQUIRE_CALLER", "1")
+    monkeypatch.setenv("ANEMOI_API_KEY", "k")
+    key_holder = {"X-Anemoi-Internal-Token": "", "X-Anemoi-Api-Key": "k"}
+    assert _post(client, "20260901_06Z", {**SCHED, **key_holder}).status_code == 401
+    assert _post(client, "20260901_06Z", {**OPERATOR, **key_holder}).status_code == 401
+    assert _post(client, "20260901_06Z", SCHED).status_code == 201  # with the Worker's token
 
 
 def test_the_api_image_sets_require_caller():

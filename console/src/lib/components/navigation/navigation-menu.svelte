@@ -39,8 +39,8 @@
 	 * dropdown path exists for when a nav item (e.g. Docs) grows
 	 * sub-links without needing a different component.
 	 */
-	import * as NavigationMenu from "$lib/components/ui/navigation-menu/index.js";
-	import { cn } from "$lib/utils";
+	import * as NavigationMenu from "#lib/components/ui/navigation-menu/index.ts";
+	import { cn } from "#lib/utils.ts";
 
 	interface Props {
 		items: NavEntry[];

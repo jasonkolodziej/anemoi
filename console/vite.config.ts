@@ -15,8 +15,8 @@ export default defineConfig({
 			// real Worker (login, D1-backed sessions, API-key issuance,
 			// proxying to anemoi-api-real) -- `+page.server.ts`/`+server.ts`
 			// routes need a server runtime, which static prerendering can't
-			// provide. Emits `.svelte-kit/cloudflare/_worker.js` +
-			// `.svelte-kit/cloudflare` assets; see console/wrangler.jsonc.
+			// provide. Emits the Worker to `.svelte-kit/cloudflare/worker` and
+			// assets to `.svelte-kit/cloudflare/client`; see console/wrangler.jsonc.
 			adapter: adapter(),
 			// /docs/[slug] pages prerender from wiki content edited in a
 			// separate repo, with no chance for this build to catch a mistake

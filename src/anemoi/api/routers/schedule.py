@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from ...data.availability import LatencyOracle
 from ...inference.scheduler import plan_day
 from .. import convert, schemas
+from ..deps import require_api_key
 
-router = APIRouter(prefix="/schedule", tags=["schedule"])
+router = APIRouter(prefix="/schedule", tags=["schedule"], dependencies=[Depends(require_api_key)])
 
 
 @router.get("", response_model=schemas.ScheduleOut)

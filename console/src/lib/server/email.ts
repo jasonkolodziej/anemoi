@@ -13,7 +13,8 @@
  * |------|-----------------|--------------|
  * | `wrangler dev` (no `remote`) | non-null (simulated) | No — logged to console + temp files |
  * | `wrangler dev` + `remote: true` | non-null (real binding) | Yes — real emails delivered |
- * | No binding configured at all | `null` | Falls back to `console.warn` |
+ * | No binding, `vite dev` | `null` | Code / link logged to the dev server's console |
+ * | No binding, any build | `null` | Throws; the code / link is never logged |
  *
  * One caveat from the docs: `remote: true` sends real emails to real recipients, so use test addresses during dev.
  * Binary attachment `ArrayBuffer` values also can't be serialized in the local simulator — not a concern here since the magic link and OTP templates use only strings.
@@ -25,10 +26,19 @@
  * @see https://developers.cloudflare.com/email-routing/email-workers/send-email-workers/
  */
 
+import { dev } from "$app/env";
+
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 const SENDER_NAME = "Anemoi";
 const SENDER_EMAIL = "service-noreply+auth@anemoi.systems";
+
+/** Outside `vite dev`, a missing binding is a deployment fault: fail the
+ * request, and log that it happened without the code or link itself. */
+function missingBinding(kind: string): Error {
+	console.error(`[${kind}] SEND_EMAIL binding not available; email not sent.`);
+	return new Error("Email delivery is not configured.");
+}
 
 // ─── OTP Email ───────────────────────────────────────────────────────────────
 
@@ -59,8 +69,11 @@ export async function sendVerificationOTPEmail(
 	type: OtpType,
 ): Promise<void> {
 	if (!binding) {
+		// A one-time code is a credential: only a local `vite dev` server,
+		// whose console is the developer's own terminal, may print it.
+		if (!dev) throw missingBinding("OTP");
 		console.warn(
-			`[OTP] SEND_EMAIL binding not available. Falling back to console.\n` +
+			`[OTP] SEND_EMAIL binding not available. Falling back to console (dev only).\n` +
 				`  To: ${email}\n` +
 				`  Type: ${type}\n` +
 				`  OTP: ${otp}`,
@@ -104,8 +117,10 @@ export async function sendMagicLinkEmail(
 	url: string,
 ): Promise<void> {
 	if (!binding) {
+		// The link signs its holder in: same rule as the OTP above.
+		if (!dev) throw missingBinding("Magic Link");
 		console.warn(
-			`[Magic Link] SEND_EMAIL binding not available. Falling back to console.\n` +
+			`[Magic Link] SEND_EMAIL binding not available. Falling back to console (dev only).\n` +
 				`  To: ${email}\n` +
 				`  URL: ${url}`,
 		);

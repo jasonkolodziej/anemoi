@@ -1,4 +1,4 @@
-import { getAuth } from "$lib/server/auth";
+import { getAuth } from "#lib/server/auth.ts";
 import type { RequestHandler } from "./$types";
 
 /**

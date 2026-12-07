@@ -623,7 +623,7 @@
 	.wiki-prose a:hover {
 		text-decoration: underline;
 	}
-	/* Rendered by $lib/wiki/mermaid.ts (client-side, on mount) -- the raw
+	/* Rendered by #lib/wiki/mermaid.ts (client-side, on mount) -- the raw
 	   diagram source sits here as plain text until then, then Mermaid
 	   replaces it with an SVG in place. overflow-x-auto so a wide diagram
 	   scrolls its own box on mobile instead of blowing out the page. */

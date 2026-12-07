@@ -15,18 +15,18 @@
 	 * know which route is rendering it.
 	 */
 	import { KeyRound, Mail } from "@lucide/svelte";
-	import { Github } from "$lib/components/icons";
+	import { Github } from "#lib/components/icons/index.ts";
 	import Loader from "@lucide/svelte/icons/loader";
 	import { superForm, type SuperValidated, type Infer } from "sveltekit-superforms";
 	import { arktype } from "sveltekit-superforms/adapters";
 	import { goto } from "$app/navigation";
 	import { page } from "$app/state";
-	import { safeNext } from "$lib/auth-return";
-	import { authClient } from "$lib/auth-client";
-	import { Button } from "$lib/components/ui/button/index";
-	import * as Form from "$lib/components/ui/form/index";
-	import { Input } from "$lib/components/ui/input/index";
-	import { Separator } from "$lib/components/ui/separator/index";
+	import { safeNext } from "#lib/auth-return.ts";
+	import { authClient } from "#lib/auth-client.ts";
+	import { Button } from "#lib/components/ui/button/index.ts";
+	import * as Form from "#lib/components/ui/form/index.ts";
+	import { Input } from "#lib/components/ui/input/index.ts";
+	import { Separator } from "#lib/components/ui/separator/index.ts";
 	import { loginSchema, type LoginSchema } from "./login-schema";
 
 	interface Props {
@@ -69,13 +69,13 @@
 				errorMsg = error.message ?? "Passkey authentication failed";
 				return;
 			}
-			// `invalidateAll` forces the root layout's `+layout.server.ts` load
+			// `refreshAll` forces the root layout's `+layout.server.ts` load
 			// to rerun -- it depends on `locals.user`, which SvelteKit doesn't
 			// track as a navigation dependency on its own, so the top nav would
 			// otherwise keep showing "Sign in" after a passkey login until a
 			// full page reload (magic link/OAuth redirect through the browser
 			// instead, so they don't need this).
-			await goto(next, { invalidateAll: true });
+			await goto(next, { refreshAll: true });
 		} catch (err) {
 			console.error("[auth:passkey] unexpected error:", err);
 			errorMsg = err instanceof Error ? err.message : "An unexpected error occurred";

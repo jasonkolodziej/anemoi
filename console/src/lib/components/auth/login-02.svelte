@@ -3,9 +3,9 @@
   // different chrome. The page (routes/auth/login/+page.svelte) picks one
   // of the two.
   import GalleryVerticalEndIcon from "@lucide/svelte/icons/gallery-vertical-end";
-  import LoginForm from "$lib/components/auth/login-form.svelte";
+  import LoginForm from "#lib/components/auth/login-form.svelte";
   import type { SuperValidated, Infer } from "sveltekit-superforms";
-  import type { LoginSchema } from "$lib/components/auth/login-schema";
+  import type { LoginSchema } from "#lib/components/auth/login-schema.ts";
 
   interface Props {
     form: SuperValidated<Infer<LoginSchema>>;

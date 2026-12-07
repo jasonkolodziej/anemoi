@@ -1,7 +1,7 @@
 import { type ClassValue, clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
-export * from "$lib/utilities";
+export * from "#lib/utilities/index.ts";
 
 export function cn(...inputs: ClassValue[]): string {
 	return twMerge(clsx(inputs));
@@ -149,7 +149,7 @@ export function formatLatLon(lat: number, lon: number): string {
 
 /** Real, external, standard NHC Saffir-Simpson wind-speed classification
  * (knots) -- not this app's own invention, and deliberately a distinct
- * color axis from `$lib/branding`'s six god colors (each identifies one
+ * color axis from `#lib/branding.ts`'s six god colors (each identifies one
  * model) and `--color-status-*` (model/cycle health): this is storm
  * *severity*, driven by a track point's real `wind_kt`, not either of
  * those. Every hex here is chosen to avoid colliding with a god/status

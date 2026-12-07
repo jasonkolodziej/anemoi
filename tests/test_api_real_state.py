@@ -71,7 +71,10 @@ def client(tmp_path, hurdat2_file, monkeypatch):
 
     from anemoi.api.main import app
 
-    return TestClient(app)
+    # The real API fails closed without a credential; the Worker always
+    # sends its internal token, so these clients do too.
+    monkeypatch.setenv("ANEMOI_INTERNAL_TOKEN", "worker-token")
+    return TestClient(app, headers={"X-Anemoi-Internal-Token": "worker-token"})
 
 
 def test_real_state_lists_the_real_hurdat2_storm(client):
@@ -338,6 +341,7 @@ def test_debug_last_deterministic_error_route_reports_the_real_reason(
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("ANEMOI_API_REAL_STATE", "1")
     monkeypatch.setenv("ANEMOI_API_DEBUG", "1")
+    monkeypatch.setenv("ANEMOI_INTERNAL_TOKEN", "tok")
     monkeypatch.setenv("HURDAT2_PATH", str(hurdat2_file))
     monkeypatch.setenv("REGISTRY_ROOT", str(tmp_path / "registry"))
     monkeypatch.setenv("GDAS_CACHE_DIR", str(tmp_path / "gdas_cache"))
@@ -346,7 +350,8 @@ def test_debug_last_deterministic_error_route_reports_the_real_reason(
     from anemoi.api.main import create_app
 
     real_state._REAL_STATE = None
-    debug_client = TestClient(create_app())
+    # The Worker's token, as the Worker sends it on every call.
+    debug_client = TestClient(create_app(), headers={"X-Anemoi-Internal-Token": "tok"})
     r = debug_client.post(
         "/v1/storms/AL012026/cycles", json={"cycle": "20260901_18Z", "members": 4},
     )
@@ -355,6 +360,9 @@ def test_debug_last_deterministic_error_route_reports_the_real_reason(
     r = debug_client.get("/debug/last-deterministic-error")
     assert r.status_code == 200
     assert "CheckpointStoreError" in r.json()["error"]
+    # Without the token it isn't there.
+    r = TestClient(create_app()).get("/debug/last-deterministic-error")
+    assert r.status_code in (401, 404)
 
 
 def test_real_state_merges_a_live_storm(client, monkeypatch):
@@ -1171,7 +1179,8 @@ def test_internal_calibration_audit_route_reports_new_samples(client, monkeypatc
     from anemoi.api import real_state
 
     monkeypatch.setattr(real_state.RealState, "_audit_calibration_due", lambda self: 3)
-    r = client.post("/v1/internal/calibration-audit")
+    monkeypatch.setenv("ANEMOI_INTERNAL_TOKEN", "tok")
+    r = client.post("/v1/internal/calibration-audit", headers={"X-Anemoi-Internal-Token": "tok"})
     assert r.status_code == 200
     assert r.json() == {"new_samples": 3}
 

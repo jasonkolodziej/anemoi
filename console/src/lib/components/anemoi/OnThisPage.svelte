@@ -11,7 +11,7 @@
 	 * actual content, and on tablet/mobile scrolling to find a section is
 	 * fine.
 	 */
-	import { cn } from '$lib/utils';
+	import { cn } from '#lib/utils.ts';
 
 	interface Heading {
 		id: string;

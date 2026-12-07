@@ -1,16 +1,16 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { listStorms, getSchedule, health } from "$lib/api/endpoints";
-  import { errorDetail, notifyError } from "$lib/notify";
+  import { listStorms, getSchedule, health } from "#lib/api/endpoints.ts";
+  import { errorDetail, notifyError } from "#lib/notify.ts";
   import { toast } from "svelte-sonner";
-  import type { StormSummary, CyclePlanOut } from "$lib/api/types";
-  import StormCard from "$lib/components/anemoi/StormCard.svelte";
-  import CycleTimeline from "$lib/components/anemoi/CycleTimeline.svelte";
-  import { cycleLabel } from "$lib/utils";
-  import { pollWhileVisible } from "$lib/poll";
-  import { setWaiterLoading } from "$lib/stores/waiter";
-  import { recall, remember } from "$lib/lastKnown";
-  import { Button } from "$lib/components/ui/button";
+  import type { StormSummary, CyclePlanOut } from "#lib/api/types.ts";
+  import StormCard from "#lib/components/anemoi/StormCard.svelte";
+  import CycleTimeline from "#lib/components/anemoi/CycleTimeline.svelte";
+  import { cycleLabel } from "#lib/utils.ts";
+  import { pollWhileVisible } from "#lib/poll.ts";
+  import { setWaiterLoading } from "#lib/stores/waiter.ts";
+  import { recall, remember } from "#lib/lastKnown.ts";
+  import { Button } from "#lib/components/ui/button/index.ts";
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
 
@@ -54,10 +54,10 @@
   const active = $derived(shown.filter((s) => s.active).sort(byNewest));
   const ended = $derived(shown.filter((s) => !s.active).sort(byNewest));
   function setBasin(basin: string | null) {
-    const url = new URL(page.url);
+    const url = new URL(page.url.href);
     if (basin) url.searchParams.set("basin", basin);
     else url.searchParams.delete("basin");
-    goto(url, { replaceState: true, keepFocus: true, noScroll: true });
+    goto(url, { replace: true, reset: false });
   }
 
   interface Remembered {

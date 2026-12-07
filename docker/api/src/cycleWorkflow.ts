@@ -18,6 +18,7 @@
  * firing can't start a second run of the same cycle.
  */
 import { getContainer } from '@cloudflare/containers';
+import { withInternalToken } from './containerAuth';
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers';
 import { type ContainerFetch, putCycleResult, refreshStormSnapshot } from './readCache';
 import { RUN_SOURCE_HEADER, classifyCycleResponse } from './routing';
@@ -55,10 +56,20 @@ const LIGHT_STEP = {
 	timeout: '5 minutes',
 } as const;
 
+/** The outcome of an internal step when the Worker has no token to send. */
+const NO_INTERNAL_TOKEN = 'skipped: INTERNAL_PROXY_SECRET is not set';
+
 export class CycleWorkflow extends WorkflowEntrypoint<Env, CycleParams> {
 	async run(event: Readonly<WorkflowEvent<CycleParams>>, step: WorkflowStep) {
 		const { cycleLabel } = event.payload;
-		const fetchContainer: ContainerFetch = (req) => getContainer(this.env.ANEMOI_REAL_API).fetch(req);
+		// Every call carries the container's internal token: /v1/internal/*
+		// accepts nothing else (`anemoi.api.deps.require_internal_caller`).
+		// Without INTERNAL_PROXY_SECRET the cycles still run (they don't need
+		// it), and the internal steps below are skipped with that reason in
+		// the instance output rather than retried into the container's 403.
+		const internalToken = (this.env as Env & { INTERNAL_PROXY_SECRET?: string }).INTERNAL_PROXY_SECRET ?? '';
+		const fetchContainer: ContainerFetch = (req) =>
+			getContainer(this.env.ANEMOI_REAL_API).fetch(withInternalToken(req, internalToken));
 		// Logged only from inside step bodies: the Workflows runtime re-runs
 		// `run` from the top on every resume, replaying finished steps from
 		// their stored results, so a log line outside a step would repeat
@@ -109,8 +120,8 @@ export class CycleWorkflow extends WorkflowEntrypoint<Env, CycleParams> {
 		} catch {
 			/* retries exhausted; recorded in the output below */
 		}
-		let audit = 'failed';
-		try {
+		let audit = internalToken ? 'failed' : NO_INTERNAL_TOKEN;
+		if (internalToken) try {
 			audit = await step.do('calibration audit', LIGHT_STEP, async () => {
 				const res = await fetchContainer(
 					new Request('https://internal/v1/internal/calibration-audit', { method: 'POST' }),
@@ -128,8 +139,8 @@ export class CycleWorkflow extends WorkflowEntrypoint<Env, CycleParams> {
 		// b-deck, a-deck, CurrentStorms.json) copied to R2 before NHC
 		// overwrites or drops them -- the working half of the (working, final)
 		// pairs retraining needs (#213, `data.atcf_archive`).
-		let archive = 'failed';
-		try {
+		let archive = internalToken ? 'failed' : NO_INTERNAL_TOKEN;
+		if (internalToken) try {
 			archive = await step.do('archive atcf', LIGHT_STEP, async () => {
 				const res = await fetchContainer(new Request('https://internal/v1/internal/archive-atcf', { method: 'POST' }));
 				const body = await res.text();
@@ -145,8 +156,8 @@ export class CycleWorkflow extends WorkflowEntrypoint<Env, CycleParams> {
 		// that served the cycles it replays. Bounded per pass so the step
 		// stays short; whatever's left is taken by the next cycle's pass.
 		// Nothing ran `anemoi skew-audit` on a schedule before.
-		let skew = 'failed';
-		try {
+		let skew = internalToken ? 'failed' : NO_INTERNAL_TOKEN;
+		if (internalToken) try {
 			skew = await step.do('skew audit', SKEW_STEP, async () => {
 				const res = await fetchContainer(
 					new Request('https://internal/v1/internal/skew-audit?max_records=6', { method: 'POST' }),

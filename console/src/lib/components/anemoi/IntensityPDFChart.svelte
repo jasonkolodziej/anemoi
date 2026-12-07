@@ -25,12 +25,12 @@
    * ModelStatusPanel already share.
    */
   import { Area, AnnotationLine, AreaChart } from "layerchart";
-  import * as Chart from "$lib/components/ui/chart";
-  import type { ChartConfig } from "$lib/components/ui/chart";
-  import * as Card from "$lib/components/ui/card/index.js";
-  import type { IntensityPercentiles, TrackPointOut } from "$lib/api/types";
-  import { saffirSimpson } from "$lib/utils";
-  import { colorFor } from "$lib/branding";
+  import * as Chart from "#lib/components/ui/chart/index.ts";
+  import type { ChartConfig } from "#lib/components/ui/chart/index.ts";
+  import * as Card from "#lib/components/ui/card/index.ts";
+  import type { IntensityPercentiles, TrackPointOut } from "#lib/api/types.ts";
+  import { saffirSimpson } from "#lib/utils.ts";
+  import { colorFor } from "#lib/branding.ts";
 
   interface Props {
     pdf: IntensityPercentiles[];

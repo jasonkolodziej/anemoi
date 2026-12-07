@@ -1,10 +1,10 @@
-import { building } from "$app/environment";
+import { building } from "$app/env";
 import { sequence } from "@sveltejs/kit/hooks";
 import { svelteKitHandler } from "better-auth/svelte-kit";
 import { createGuardHook } from "svelte-guard";
-import type { Handle } from "@sveltejs/kit";
-import { getAuth } from "$lib/server/auth";
-import { buildSessionHeaders } from "$lib/server/auth-utils";
+import type { Handle } from "@sveltejs/kit/hooks";
+import { getAuth } from "#lib/server/auth.ts";
+import { buildSessionHeaders } from "#lib/server/auth-utils.ts";
 
 /**
  * Populates `event.locals.session`/`user`, then delegates to
@@ -50,7 +50,7 @@ const authHandle: Handle = async ({ event, resolve }) => {
 	const startedAt = Date.now();
 	if (verbose) console.log(`[authHandle ${requestId}] ${event.request.method} ${event.url.pathname}`);
 
-	// `adapter-cloudflare` throws on any `platform.env` access during
+	// `adapter-cloudflare` throws on any binding access (`cloudflare:workers`) during
 	// prerendering (no real bindings exist at build time) -- this console
 	// still prerenders `/docs/[slug]` (opts into `ssr = true`, see its own
 	// README), so a plain `pnpm build` hit this for real: "Cannot access
@@ -106,7 +106,7 @@ const authHandle: Handle = async ({ event, resolve }) => {
 // has run, so the guard hook must come second. During `building`,
 // authHandle's early return still flows into this hook (sequence wires
 // `resolve` to call the next handle) -- harmless, since every guard here
-// only inspects `locals`, never `platform.env`.
+// only inspects `locals`, never the Worker's bindings.
 const guards = import.meta.glob("./routes/**/-guard.*");
 
 export const handle: Handle = sequence(authHandle, createGuardHook(guards));

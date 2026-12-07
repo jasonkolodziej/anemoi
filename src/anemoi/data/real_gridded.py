@@ -378,6 +378,49 @@ def fetch_gdas_grib2_fields(
     )
 
 
+#: Hosts a GRIB2 fetch may read from: NOAA's GFS/GDAS bucket and ECMWF's open
+#: data. Anything else -- another host, plain http, credentials in the URL --
+#: is refused before a request is made, so a URL from elsewhere can't point
+#: these fetches at an internal service.
+GRIB2_HOSTS = frozenset({
+    "noaa-gfs-bdp-pds.s3.amazonaws.com",
+    "data.ecmwf.int",
+    "ecmwf-forecasts.s3.eu-central-1.amazonaws.com",
+})
+
+
+def _require_grib2_host(url: str) -> None:
+    from urllib.parse import urlsplit  # noqa: PLC0415
+
+    parts = urlsplit(url)
+    if (
+        parts.scheme != "https"
+        or parts.hostname not in GRIB2_HOSTS
+        or parts.username is not None
+        or parts.port not in (None, 443)
+    ):
+        raise ValueError(f"refusing to fetch GRIB2 from {url!r}: not an allowed https host")
+
+
+_MAX_GRIB2_REDIRECTS = 5
+
+
+def _get_grib2(http: Any, url: str, *, timeout: float, headers: dict | None = None) -> Any:
+    """GET ``url`` following redirects by hand, each hop checked against
+    :data:`GRIB2_HOSTS` -- ``requests`` would otherwise follow a redirect from
+    an allowed host to anywhere, internal addresses included."""
+    from urllib.parse import urljoin  # noqa: PLC0415
+
+    for _ in range(_MAX_GRIB2_REDIRECTS + 1):
+        _require_grib2_host(url)
+        resp = http.get(url, headers=headers, timeout=timeout, allow_redirects=False)
+        location = resp.headers.get("Location") if 300 <= resp.status_code < 400 else None
+        if location is None:
+            return resp
+        url = urljoin(url, location)
+    raise ValueError(f"too many redirects fetching GRIB2 (last {url!r})")
+
+
 def fetch_grib2_messages(
     url: str,
     targets: Sequence[tuple[str, str, Any]],
@@ -390,13 +433,14 @@ def fetch_grib2_messages(
     e.g. ``("UGRD", "500 mb", ("UGRD", 500))``; returns ``{out_key: (nj, ni)
     array}``. Raises ``KeyError`` when a message isn't in the index and
     ``requests.HTTPError`` when the file or index isn't there."""
+    _require_grib2_host(url)
     require_gdas_deps()
     import eccodes  # noqa: PLC0415
     import requests  # noqa: PLC0415
 
     http = session if session is not None else requests
 
-    idx_resp = http.get(f"{url}.idx", timeout=timeout)
+    idx_resp = _get_grib2(http, f"{url}.idx", timeout=timeout)
     idx_resp.raise_for_status()
     byte_ranges = _parse_grib2_index(idx_resp.text)
 
@@ -406,7 +450,7 @@ def fetch_grib2_messages(
         if start is None:
             raise KeyError(f"{short_name}:{level_label} not found in {url}.idx")
         range_header = f"bytes={start}-{end - 1}" if end is not None else f"bytes={start}-"
-        resp = http.get(url, headers={"Range": range_header}, timeout=timeout)
+        resp = _get_grib2(http, url, headers={"Range": range_header}, timeout=timeout)
         resp.raise_for_status()
 
         with tempfile.NamedTemporaryFile(suffix=".grib2") as tmp:

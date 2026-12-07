@@ -953,6 +953,46 @@ Phase 1 of docs/multi_basin.md after its first training run (decision 57), track
 
 **Enforced by** `tests/test_atcf_archive.py` (newest b-deck per storm, name, invests and unreadable files skipped), `tests/test_api_real_state.py` (a dropped storm is listed from the archive as ended with its cycles, a live storm wins, HURDAT2 storms keep their source, no store means no error), `console/e2e/storm-list-sections.spec.ts` (the two sections, the archived badge, the empty state).
 
+### 70. The container trusts only the Worker's token on internal routes — *api, security*
+
+**Reported by a static scan** (Corgea, 2026-12-06): `/internal/*` and the monitoring and retraining routes had no authentication of their own in the container. They relied on the Worker in front never forwarding an internal path. One forwarding mistake would have exposed routes that write cycles and archive data.
+
+**Decided.**
+- The Worker starts the container with `ANEMOI_INTERNAL_TOKEN` set to its `INTERNAL_PROXY_SECRET`. It adds `X-Anemoi-Internal-Token` to everything it forwards, from the public fetch and from the cycle Workflow, after dropping any copy the caller sent (`containerAuth.ts`).
+- `/internal/*` and the debug route accept only that token, and answer 404 without it. With the real state and no token configured, they refuse with 403 instead of staying open.
+- The other `/v1` routes accept the token or `X-Anemoi-Api-Key` whenever either is configured. With neither configured, the real state refuses everything but `/v1/health` with 403, and the demo state (local development) answers only callers on the same machine, read from the connection's peer address; a demo server exposed on a public interface refuses everyone else with 401. A second scan of this branch found the real API still open when nothing was configured, cycle runs included.
+- The Worker's `X-Anemoi-Run-Source` and `X-Anemoi-User-Id` are believed only on a request carrying its token. An API-key caller could otherwise claim to be the scheduler or an operator.
+- `ANEMOI_API_DEBUG` no longer turns on Starlette's debug mode, which sent any unhandled exception's traceback to whoever made the request.
+- `/v1/models`, `/v1/sources` and `/v1/schedule` need a credential like every other `/v1` read (an audit of every route found them unguarded; the Worker already made `/v1/sources` signed-in only). Only `/v1/health` stays open, for the Worker and the image smoke test.
+- Demo mode runs from the API image: its scratch registry falls back to a temporary directory where the working directory isn't writable (`/app`), or goes where `ANEMOI_DEMO_ROOT` says.
+- Every secret comparison is constant time: `hmac.compare_digest` in the container, an XOR loop in the Worker.
+
+**RSS microwave over HTTPS, FTP kept as a deprecated backup.** The scan flagged the RSS login crossing the network in clear. FTPS was the first fix, but checked live (2026-12-06) `ftp.remss.com` refuses it (`502 Explicit TLS authentication not allowed`). RSS serves the same files at `https://data.remss.com` with no account; F18's newest file had the same name, size and timestamp on both servers. The fetch uses HTTPS, with certificate and hostname verified and redirects refused. FTP stays as a deprecated backup for a day HTTPS answers 404, and only with `RSS_FTP_*` credentials. Since RSS refuses FTPS, the backup needs `RSS_FTP_ALLOW_PLAINTEXT=1` to log in at all. No other HTTPS failure falls back: a broken connection must not be a way to push the fetch onto plain FTP.
+
+**Left as is.** `/v1/monitoring/skew` stays public at the Worker, because the public storm page reads it. Drift, calibration and retraining still need a signed-in console user there (`routing.ts`).
+
+**Also from the scan.** The MLflow image pins SQLAlchemy below 2.1. MLflow 2.x crashed at start under 2.1, which the new HEALTHCHECK found.
+
+**Enforced by** `tests/test_api_auth.py`, `docker/api/test/containerAuth.test.ts`, and `.github/scripts/check-api-auth.sh` against the built image in CI.
+
+### 71. The console moves to SvelteKit 3 — *console, deploy*
+
+**Why.** Four SvelteKit advisories from the same scan (#70) are fixed only in SvelteKit 3. The release also removes APIs the console used.
+
+**Decided.**
+- SvelteKit 3.5, Svelte 5.60, adapter-cloudflare 9, TypeScript 6, runed 0.38 and sveltekit-superforms 3. better-auth, bits-ui and layerchart move to releases that accept SvelteKit 3.
+- `$lib` becomes `#lib`, Node subpath imports declared in `package.json`, with explicit file extensions. `$app/environment` becomes `$app/env`. The analytics token is declared in `src/env.ts` and read from `$app/env/public`.
+- `tsconfig.json` extends `$app/tsconfig`.
+- Bindings come from `cloudflare:workers` (`src/lib/server/bindings.ts`), because the adapter no longer passes `event.platform`.
+- The build writes its own deploy config (`.svelte-kit/cloudflare/worker/wrangler.json`). `wrangler.jsonc` drops `main` and `assets.directory`, and the deploy workflow ships `.svelte-kit/cloudflare` plus `.wrangler/deploy/config.json`.
+- `goto` takes `replace`, `reset` and `refreshAll` in place of `replaceState`, `keepFocus`/`noScroll` and `invalidateAll`.
+
+**Behavior change.** SvelteKit 3 checks the origin of body-less cross-site POSTs as well as form posts. The browser's own sign-out form is unaffected; the e2e request that posted to `/auth/logout` with no `Origin` now sends the page's origin.
+
+**Left as is.** bits-ui still depends on runed 0.35, whose optional kit peer says ^2. runed only touches kit in a helper bits-ui doesn't use, so `pnpm-workspace.yaml` allows it. shadcn-svelte still writes `$lib` imports; the console README says to change them to `#lib`.
+
+**Enforced by** `pnpm check`, `pnpm build`, a `wrangler deploy --dry-run`, and both Playwright suites (dev server, and the built Worker on workerd).
+
 ---
 
 ## Implementation → rebrand

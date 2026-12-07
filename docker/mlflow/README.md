@@ -61,6 +61,13 @@ CF_ACCESS_CLIENT_ID=<service token client id>
 CF_ACCESS_CLIENT_SECRET=<service token client secret>
 ```
 
+## Container
+
+The image runs MLflow as an unprivileged `mlflow` user (uid 10001); the
+server keeps nothing on local disk, since runs are in Postgres and artifacts
+in R2. A `HEALTHCHECK` polls MLflow's own `GET /health` every 30 s, so
+`docker ps` shows `healthy` once the server answers.
+
 ## Authentication
 
 The wiki's target design says "internal MLflow server with authentication."

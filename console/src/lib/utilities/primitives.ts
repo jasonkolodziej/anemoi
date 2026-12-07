@@ -14,7 +14,7 @@ import type {
 	SVGAttributes,
 	MouseEventHandler,
 } from "svelte/elements";
-import type { WithElementRef } from "$lib/utilities/generics";
+import type { WithElementRef } from "#lib/utilities/generics.ts";
 
 // Wrappers around svelte's `HTMLAttributes` types to add a `ref` prop can be bound to
 // to get a reference to the underlying DOM element the component is rendering.

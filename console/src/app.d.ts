@@ -7,7 +7,7 @@
 // on -- referencing it here pulls it into the program since app.d.ts
 // itself is already included.
 /// <reference path="../worker-configuration.d.ts" />
-import type { UserIdentity } from "$lib/user.context.svelte";
+import type { UserIdentity } from "#lib/user.context.svelte.ts";
 
 declare global {
 	namespace App {
@@ -28,18 +28,20 @@ declare global {
 		}
 		// interface PageData {}
 		// interface PageState {}
-		interface Platform {
-			/** Cloudflare Worker bindings -- see console/wrangler.jsonc and
-			 * the generated console/worker-configuration.d.ts (`Env`), plus
-			 * `INTERNAL_PROXY_SECRET` (#171): a `wrangler secret put` value,
+		// No `Platform`: adapter-cloudflare 9 (SvelteKit 3) no longer
+		// passes `event.platform`. Bindings come from `cloudflare:workers`
+		// (`env`, `waitUntil`) -- see #lib/server/bindings.ts.
+	}
+
+	namespace Cloudflare {
+		interface Env {
+			/** `INTERNAL_PROXY_SECRET` (#171): a `wrangler secret put` value,
 			 * not a wrangler.jsonc binding, so `wrangler types` has no way to
 			 * know it exists -- same hand-extension pattern as
 			 * docker/api/src/index.ts's `RealApiEnv`. Shared with
-			 * anemoi-api-real; see routes/api/[...path]/+server.ts. */
-			env: Env & { INTERNAL_PROXY_SECRET: string };
-			/** Lets auth.ts hand better-auth's background work to
-			 * `waitUntil` (`advanced.backgroundTasks`). */
-			ctx: ExecutionContext;
+			 * anemoi-api-real; see routes/api/[...path]/+server.ts. Absent
+			 * under local dev unless set in .dev.vars. */
+			INTERNAL_PROXY_SECRET?: string;
 		}
 	}
 }

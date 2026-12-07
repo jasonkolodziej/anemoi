@@ -28,8 +28,13 @@ uv run python -m anemoi.api --reload     # http://127.0.0.1:8000/docs
 ```
 
 CORS defaults to `http://localhost:5173` (a SvelteKit dev server); override
-with `ANEMOI_API_CORS_ORIGINS`. Auth is a single header,
-`X-Anemoi-Api-Key`, checked only when `ANEMOI_API_KEY` is set.
+with `ANEMOI_API_CORS_ORIGINS`. Auth is `X-Anemoi-Api-Key`, checked when
+`ANEMOI_API_KEY` is set, or `X-Anemoi-Internal-Token`, checked when
+`ANEMOI_INTERNAL_TOKEN` is set (the Worker sends it on everything it
+forwards). `/internal/*` takes only the internal token. With the real state
+and neither credential configured, everything but `/v1/health` refuses with
+403; the demo state answers only callers on the same machine. Details in
+[`docs/api.md`](../docs/api.md#authentication-and-versioning).
 
 `/docs` is FastAPI's stock Swagger UI, unstyled, unchanged. `/redoc` is a
 real Anemoi-branded ReDoc (#159) — see below.
@@ -129,6 +134,7 @@ The list names these uses, not every reader: fusion also reads `besttrack_workin
 - A second run of a label while one is executing → `409` `in_progress`.
 - A label before the storm's first fix, or more than 12 h after its latest → `400`.
 - The API image requires a signed-in caller (`X-Anemoi-User-Id`, set by the Worker) on manual runs (`ANEMOI_REQUIRE_CALLER`); the demo state runs anything.
+- `X-Anemoi-User-Id` and `X-Anemoi-Run-Source: scheduled` count only on a request carrying the Worker's internal token. An API-key caller's copies are ignored, so it runs as an anonymous manual caller: it can't pose as the scheduler or an operator.
 
 A `409` body is `{"detail": "<message>", "code": "<code>"}`. Every result carries `run`: `{"source": "scheduled" | "manual", "overrides": [...]}`, naming the request fields that moved its inputs off the operational defaults (`lat`, `lon`, `wind_kt`, `members`, `worst_case`, `coastline`). `run` is `null` on results stored before #212.
 

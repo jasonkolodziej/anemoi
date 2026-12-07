@@ -1,8 +1,8 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import type { LayoutData } from './$types';
-	import DocsSections from '$lib/components/anemoi/DocsSections.svelte';
-	import WikiSearch from '$lib/components/anemoi/WikiSearch.svelte';
+	import DocsSections from '#lib/components/anemoi/DocsSections.svelte';
+	import WikiSearch from '#lib/components/anemoi/WikiSearch.svelte';
 
 	let { data, children }: { data: LayoutData; children: Snippet } = $props();
 </script>

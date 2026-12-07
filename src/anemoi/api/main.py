@@ -72,13 +72,10 @@ def create_app() -> FastAPI:
         # has no theming hook at all) -- replaced below with a real
         # Anemoi-branded one (#159, api.docs.get_custom_redoc_html).
         redoc_url=None,
-        # Starlette's own debug mode: an unhandled exception returns its
-        # real traceback in the response body instead of a bare "Internal
-        # Server Error". Off by default (never leak internals in normal
-        # operation) -- opt in only to debug a deployment where the
-        # container's own stdout/stderr isn't easily reachable (e.g.
-        # Cloudflare Containers without SSH access configured).
-        debug=bool(os.environ.get("ANEMOI_API_DEBUG")),
+        # Never Starlette's debug mode, even under ANEMOI_API_DEBUG: it
+        # returns an unhandled exception's traceback to whoever made the
+        # request, on every route, past any token. The token-gated
+        # /debug route below serves the one diagnostic that is needed.
     )
     app.mount("/static", StaticFiles(directory=_STATIC_DIR), name="static")
 
@@ -120,7 +117,17 @@ def create_app() -> FastAPI:
         # log access this exists in place of has repeatedly proven hard to
         # get to on this deployment (see docker/api/README.md's "problem
         # 4"/"problem 6") -- found real, useful this way for #100.
-        @app.get("/debug/last-deterministic-error", include_in_schema=False)
+        # Behind `require_internal_caller` too: the message names models and
+        # paths, which only an operator needs.
+        from fastapi import Depends
+
+        from .deps import require_internal_caller
+
+        @app.get(
+            "/debug/last-deterministic-error",
+            include_in_schema=False,
+            dependencies=[Depends(require_internal_caller)],
+        )
         def _debug_last_deterministic_error() -> dict:
             from .deps import state_dependency
 

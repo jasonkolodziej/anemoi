@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import manifest from '$lib/wiki-content/manifest.json';
+import manifest from '#lib/wiki-content/manifest.json';
 import type { EntryGenerator, PageServerLoad } from './$types';
 
 // Every wiki page is known at build time (scripts/sync-wiki.mjs already ran

@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { goto } from "$app/navigation";
 	import { toast } from "svelte-sonner";
-	import { authClient } from "$lib/auth-client";
-	import { Button } from "$lib/components/ui/button";
+	import { authClient } from "#lib/auth-client.ts";
+	import { Button } from "#lib/components/ui/button/index.ts";
 	import {
 		Card,
 		CardContent,
@@ -10,8 +10,8 @@
 		CardFooter,
 		CardHeader,
 		CardTitle,
-	} from "$lib/components/ui/card";
-	import { Separator } from "$lib/components/ui/separator";
+	} from "#lib/components/ui/card/index.ts";
+	import { Separator } from "#lib/components/ui/separator/index.ts";
 	import type { PageData } from "./$types";
 
 	let { data }: { data: PageData } = $props();
@@ -170,7 +170,7 @@
 			await fetch("/auth/logout", { method: "POST" });
 			// See login/+page.svelte's handlePasskeyLogin -- the root layout's
 			// user data doesn't refresh on its own after an in-app auth change.
-			await goto("/", { invalidateAll: true });
+			await goto("/", { refreshAll: true });
 		} finally {
 			signingOut = false;
 		}

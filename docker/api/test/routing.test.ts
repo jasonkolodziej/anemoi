@@ -25,6 +25,10 @@ test('internal routes are refused however they are spelled', () => {
 	assert.equal(isInternalPath('/v1/%69nternal/calibration-audit'), true);
 	assert.equal(isInternalPath('/v1/INTERNAL'), true);
 	assert.equal(isInternalPath('/v1/%E0%A4%A'), true); // undecodable: refused, not guessed
+	assert.equal(isInternalPath('/debug/last-deterministic-error'), true);
+	assert.equal(isInternalPath('/%64ebug/last-deterministic-error'), true);
+	assert.equal(isInternalPath('/DEBUG'), true);
+	assert.equal(isInternalPath('/debugger'), false);
 	assert.equal(isInternalPath('/v1/storms'), false);
 	assert.equal(decodedPath('/v1/%E0%A4%A'), null);
 });

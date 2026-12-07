@@ -157,16 +157,15 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: console-build
-          # Everything `wrangler deploy` reads: wrangler.jsonc's `main`
-          # (cloudflare/_worker.js) imports ../output/server and
-          # ../cloudflare-tmp/manifest.js; `assets` is cloudflare/. The
-          # generated tsconfig only because console/tsconfig.json extends
-          # it and wrangler's bundler warns when it's missing.
+          # Everything `wrangler deploy` reads. adapter-cloudflare 9
+          # (SvelteKit 3) builds a self-contained Worker and its assets into
+          # .svelte-kit/cloudflare/{worker,client}, with the deploy config at
+          # worker/wrangler.json, and points .wrangler/deploy/config.json at
+          # it -- the redirect wrangler deploy (and d1) follow. Uploaded
+          # relative to console/, so both land back in place.
           path: |
-            console/.svelte-kit/tsconfig.json
             console/.svelte-kit/cloudflare
-            console/.svelte-kit/cloudflare-tmp
-            console/.svelte-kit/output
+            console/.wrangler/deploy/config.json
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 7
@@ -250,6 +249,12 @@ jobs:
           EXPECT_GIT_SHA: ${{ github.sha }}
         run: .github/scripts/smoke-test-image.sh anemoi-api:ci api
 
+      - name: Check who the API image lets in
+        # The container's own auth (Corgea scan, #265): /internal and /debug
+        # only with the Worker's token, /v1 behind the token or the API
+        # key, and fail-closed with neither configured.
+        run: .github/scripts/check-api-auth.sh anemoi-api:ci
+
   deploy:
     name: "Deploy to production: ${{ needs.changes.outputs.plan }}"
     needs: [changes, test-console, test-api]
@@ -324,8 +329,7 @@ jobs:
       - name: "console: install dependencies"
         if: steps.fresh.outputs.current == 'true' && env.DEPLOY_CONSOLE == 'true'
         working-directory: console
-        # wrangler, plus node_modules for wrangler deploy's bundler to
-        # resolve the server output's external imports.
+        # wrangler itself (the built Worker is already bundled: no_bundle).
         run: pnpm install --frozen-lockfile
 
       - name: "console: download tested build"
@@ -333,7 +337,7 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: console-build
-          path: console/.svelte-kit
+          path: console
 
       - name: "D1: record restore point"
         if: steps.fresh.outputs.current == 'true' && env.DEPLOY_CONSOLE == 'true'

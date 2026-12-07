@@ -5,7 +5,7 @@
 	 * rules"). Below ~48px the diagonals drop per the same rule -- Lips lime
 	 * sits close enough to Zephyrus emerald to flatten at icon sizes.
 	 */
-	import { GODS, STRUCTURAL_COLORS } from '$lib/branding';
+	import { GODS, STRUCTURAL_COLORS } from '#lib/branding.ts';
 
 	interface Props {
 		size?: number;

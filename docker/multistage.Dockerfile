@@ -84,12 +84,15 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # What that install added to the venv (the editable .pth, the dist-info,
 # the `anemoi` script), kept apart so the runtime image layers it over
 # training-deps' venv rather than copying the whole venv again.
+# WORKDIR rather than `RUN cd` (hadolint DL3003): cp --parents keeps paths
+# relative to the venv, so the overlay mirrors its layout.
+WORKDIR /app/.venv
 RUN mkdir /venv-overlay \
-    && cd /app/.venv \
     && find . -newer /tmp/deps-installed \( -type f -o -type l \) -print0 \
        | xargs -0 -r cp -a --parents -t /venv-overlay \
     && echo "venv overlay: $(find /venv-overlay -type f | wc -l) files, $(du -sh /venv-overlay | cut -f1)" \
     && test -x /venv-overlay/bin/anemoi
+WORKDIR /app
 
 # Baked in at build time under the filename docker/cloud-run-training's
 # entrypoint.sh expects (HURDAT2_PATH default).

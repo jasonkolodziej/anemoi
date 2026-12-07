@@ -37,7 +37,7 @@ locally, copy `.dev.vars.example` to `.dev.vars` and use `wrangler dev`
 instead (see "Deploying" below for what each var is).
 
 ```sh
-pnpm build     # emits .svelte-kit/cloudflare (adapter-cloudflare)
+pnpm build     # emits .svelte-kit/cloudflare/{worker,client} (adapter-cloudflare)
 pnpm preview   # serve the production build locally
 pnpm check     # svelte-check, 0 errors as of this scaffold
 ```
@@ -47,6 +47,14 @@ pnpm check     # svelte-check, 0 errors as of this scaffold
 Issue #96, promoted off pure static assets by #171. Cloudflare Workers
 (`@sveltejs/adapter-cloudflare`), same tooling as `docker/api`'s
 deployment (#91).
+
+On SvelteKit 3 and adapter-cloudflare 9 the build writes a self-contained
+Worker to `.svelte-kit/cloudflare/worker/` (with its own `wrangler.json`)
+and the assets to `.svelte-kit/cloudflare/client/`, and points
+`.wrangler/deploy/config.json` at that config. So `wrangler deploy` and
+`wrangler dev` run the build output, and `wrangler.jsonc` has neither `main`
+nor `assets.directory`. Server code reads bindings from `cloudflare:workers`
+(`src/lib/server/bindings.ts`); there is no `event.platform`.
 
 `PUBLIC_ANEMOI_API_URL` is unused now that reads go through this Worker's
 own `/api/*` proxy (`routes/api/[...path]/+server.ts`) to `anemoi-api-real`
@@ -155,9 +163,9 @@ The [Anemoi wiki](https://github.com/jasonkolodziej/anemoi.wiki) rendered inside
 
 `/docs/[slug]` opts back into SSR (`export const ssr = true`) to override the app-wide `ssr = false` in the root layout -- without it, prerendering only captures the empty client shell for each slug, not the actual content (found the hard way, first build).
 
-Search (`$lib/wiki/search.ts`, `WikiSearch.svelte`) is client-side full-text via `minisearch`, indexing `static/wiki/search-index.json` (also written by the sync script -- plain title + stripped-markdown body per page). Fetched once, lazily, the first time someone actually searches -- no search service, no runtime dependency beyond this same deploy.
+Search (`#lib/wiki/search.ts`, `WikiSearch.svelte`) is client-side full-text via `minisearch`, indexing `static/wiki/search-index.json` (also written by the sync script -- plain title + stripped-markdown body per page). Fetched once, lazily, the first time someone actually searches -- no search service, no runtime dependency beyond this same deploy.
 
-`` ```mermaid `` fences render as real diagrams: `rehype-mermaid.mjs` (build time) unwraps the code fence into `<div class="mermaid">raw source</div>`; `$lib/wiki/mermaid.ts` (browser only, dynamically imported from `docs/[slug]/+page.svelte`'s `$effect` -- not `onMount` alone, since navigating between two `/docs/[slug]` pages reuses the component instance rather than remounting it) finds those divs and renders them via Mermaid's own client-side runtime, themed onto Anemoi's palette rather than Mermaid's stock dark theme. No build-time diagram rendering -- Mermaid needs a real DOM, and pulling in a headless browser at build time just for this isn't worth it for a handful of diagrams.
+`` ```mermaid `` fences render as real diagrams: `rehype-mermaid.mjs` (build time) unwraps the code fence into `<div class="mermaid">raw source</div>`; `#lib/wiki/mermaid.ts` (browser only, dynamically imported from `docs/[slug]/+page.svelte`'s `$effect` -- not `onMount` alone, since navigating between two `/docs/[slug]` pages reuses the component instance rather than remounting it) finds those divs and renders them via Mermaid's own client-side runtime, themed onto Anemoi's palette rather than Mermaid's stock dark theme. No build-time diagram rendering -- Mermaid needs a real DOM, and pulling in a headless browser at build time just for this isn't worth it for a handful of diagrams.
 
 ## Adding more shadcn-svelte components
 
@@ -166,6 +174,8 @@ Search (`$lib/wiki/search.ts`, `WikiSearch.svelte`) is client-side full-text via
 ```sh
 pnpm run shad:add dialog popover tooltip sonner
 ```
+
+SvelteKit 3 removed the `$lib` alias; the app imports `#lib/...` (Node subpath imports, `package.json`'s `imports`). shadcn-svelte still writes `$lib` imports from `components.json`'s aliases, so change them to `#lib` in anything it adds, or `pnpm check` fails to resolve them.
 
 ## Structure
 

@@ -25,3 +25,14 @@ minimumReleaseAgeExclude:
   - arkregex@0.0.11
   - arktype@2.2.6
   - better-auth@1.7.7
+overrides:
+  # Security floors for transitive deps whose parents pin a vulnerable
+  # version (Corgea SCA / pnpm audit); each is the lowest patched release.
+  postcss-selector-parser@<6.1.5: 6.1.5  # GHSA-rj75-hqrm-r3gf, via @tailwindcss/typography (pins 6.0.10)
+peerDependencyRules:
+  allowedVersions:
+    # bits-ui 2.24 (latest) still depends on runed ^0.35, whose optional
+    # @sveltejs/kit peer says ^2.21. runed only touches kit in its
+    # useSearchParams helper, which bits-ui doesn't use; the app's own
+    # runed is 0.38 (kit ^3). Drop this once bits-ui moves to runed 0.38.
+    runed>@sveltejs/kit: '3'

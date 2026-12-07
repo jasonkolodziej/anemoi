@@ -2,17 +2,20 @@
 (docker/api/src/index.ts) rather than by API clients. The Worker's public
 `fetch` handler 404s every `/v1/internal/*` path, so only its own cron
 reaches these, through the container binding directly. Hidden from the
-OpenAPI schema for the same reason.
+OpenAPI schema for the same reason. The container checks too
+(`deps.require_internal_caller`): only the Worker's internal token is
+accepted, never an API key, and with the real state and no token configured
+every call is refused.
 """
 
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends
 
-from ..deps import require_api_key, state_dependency
+from ..deps import require_internal_caller, state_dependency
 
 router = APIRouter(
-    prefix="/internal", include_in_schema=False, dependencies=[Depends(require_api_key)],
+    prefix="/internal", include_in_schema=False, dependencies=[Depends(require_internal_caller)],
 )
 
 

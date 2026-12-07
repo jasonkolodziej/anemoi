@@ -19,7 +19,7 @@
  * its last cycle) runs before the root layout's, and has to see the choice.
  * The server never sees one, so it renders no banner and no beacon.
  */
-import { browser } from '$app/environment';
+import { browser } from '$app/env';
 
 export type ConsentCategory = 'preferences' | 'analytics';
 

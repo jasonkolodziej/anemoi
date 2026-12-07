@@ -1,11 +1,11 @@
 <script lang="ts">
 	/**
 	 * Search input + results dropdown over the bundled wiki content (see
-	 * $lib/wiki/search.ts). The MiniSearch index is only built the first
+	 * #lib/wiki/search.ts). The MiniSearch index is only built the first
 	 * time someone actually searches -- debounced, so typing quickly
 	 * doesn't rebuild/query on every keystroke.
 	 */
-	import { searchWiki, type WikiSearchResult } from '$lib/wiki/search';
+	import { searchWiki, type WikiSearchResult } from '#lib/wiki/search.ts';
 
 	let query = $state('');
 	let results = $state<WikiSearchResult[]>([]);

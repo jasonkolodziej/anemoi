@@ -258,3 +258,39 @@ def test_api_key_gate_when_enabled(client, monkeypatch):
     assert r.status_code == 401
     r = client.get("/v1/storms", headers={"X-Anemoi-Api-Key": "secret"})
     assert r.status_code == 200
+
+
+def test_the_demo_keeps_its_scratch_in_the_working_directory(tmp_path, monkeypatch):
+    from anemoi.api import demo_state
+
+    monkeypatch.delenv(demo_state.DEMO_ROOT_ENV, raising=False)
+    monkeypatch.chdir(tmp_path)
+    assert demo_state.DemoState().root == tmp_path / ".anemoi-api-demo"
+
+
+def test_the_demo_root_can_be_set(tmp_path, monkeypatch):
+    from anemoi.api import demo_state
+
+    monkeypatch.setenv(demo_state.DEMO_ROOT_ENV, str(tmp_path / "elsewhere"))
+    assert demo_state.DemoState().root == tmp_path / "elsewhere"
+
+
+def test_the_demo_starts_where_the_working_directory_is_read_only(tmp_path, monkeypatch):
+    """As in the API image: its unprivileged user can't write to /app."""
+    import os
+
+    from anemoi.api import demo_state
+
+    if os.geteuid() == 0:
+        pytest.skip("root can write anywhere")
+    monkeypatch.delenv(demo_state.DEMO_ROOT_ENV, raising=False)
+    locked = tmp_path / "app"
+    locked.mkdir()
+    locked.chmod(0o555)
+    monkeypatch.chdir(locked)
+    try:
+        state = demo_state.DemoState()
+        assert not state.root.is_relative_to(locked)
+        assert state.list_storms()
+    finally:
+        locked.chmod(0o755)

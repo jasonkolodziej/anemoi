@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { getActivePin, getArchitecture, getSources, listRegistry } from '$lib/api/endpoints';
-	import { errorDetail, notifyError } from '$lib/notify';
-	import type { ActivePin, ArchitectureOut, RegistryEntry, SourceOut } from '$lib/api/types';
-	import SystemGraph from '$lib/components/anemoi/system/SystemGraph.svelte';
-	import ArchitectureView from '$lib/components/anemoi/system/ArchitectureView.svelte';
-	import { formatParams } from '$lib/components/anemoi/system/shapes';
-	import * as Popover from '$lib/components/ui/popover';
+	import { getActivePin, getArchitecture, getSources, listRegistry } from '#lib/api/endpoints.ts';
+	import { errorDetail, notifyError } from '#lib/notify.ts';
+	import type { ActivePin, ArchitectureOut, RegistryEntry, SourceOut } from '#lib/api/types.ts';
+	import SystemGraph from '#lib/components/anemoi/system/SystemGraph.svelte';
+	import ArchitectureView from '#lib/components/anemoi/system/ArchitectureView.svelte';
+	import { formatParams } from '#lib/components/anemoi/system/shapes.ts';
+	import * as Popover from '#lib/components/ui/popover/index.ts';
 	import { MediaQuery } from 'svelte/reactivity';
 
 	const MODELS = ['lstm', 'cnn', 'transformer', 'gnn', 'pinn', 'fusion', 'diffusion'];

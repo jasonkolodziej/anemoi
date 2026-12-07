@@ -23,6 +23,7 @@ import { recordCycleRun } from './metering';
 import { RUN_SOURCE_HEADER, cycleRunStormId, isInternalPath, requiresSignedInUser } from './routing';
 import { cycleInstanceId } from './cycleWorkflow';
 import { type ContainerFetch, putCycleResult, readThrough, refreshStormSnapshot } from './readCache';
+import { INTERNAL_TOKEN_HEADER, timingSafeEqual, withInternalToken } from './containerAuth';
 
 export { CycleWorkflow } from './cycleWorkflow';
 
@@ -89,6 +90,9 @@ export class AnemoiRealApi extends Container<RealApiEnv> {
 				S3_ARTIFACT_ACCESS_KEYID: env.S3_ARTIFACT_ACCESS_KEYID,
 				S3_ARTIFACT_SECRET_ACCESS_KEY: env.S3_ARTIFACT_SECRET_ACCESS_KEY,
 				ANEMOI_OPERATOR_USER_IDS: env.ANEMOI_OPERATOR_USER_IDS ?? '',
+				// The container accepts only requests carrying this
+				// (`containerAuth.withInternalToken`, `anemoi.api.deps`).
+				ANEMOI_INTERNAL_TOKEN: env.INTERNAL_PROXY_SECRET ?? '',
 			},
 		});
 	}
@@ -186,9 +190,8 @@ async function startCycleWorkflow(env: Env, cycleLabel: string): Promise<void> {
  * 2. A real customer API key (`X-Anemoi-Api-Key`), verified against
  *    `AUTH_DB` -- the actual per-customer path #171 is about.
  *
- * Constant-time comparison isn't used for the secret check: it's a
- * fixed, operator-controlled value compared once per request, not a
- * per-user credential where timing leaks matter across many attempts.
+ * The secret is compared in constant time (`containerAuth.timingSafeEqual`),
+ * so response timing can't be used to guess it a byte at a time.
  */
 async function resolveUserId(
 	request: Request,
@@ -196,7 +199,7 @@ async function resolveUserId(
 	ctx: ExecutionContext,
 ): Promise<string | null> {
 	const internalSecret = request.headers.get('X-Anemoi-Internal-Secret');
-	if (internalSecret && env.INTERNAL_PROXY_SECRET && internalSecret === env.INTERNAL_PROXY_SECRET) {
+	if (internalSecret && env.INTERNAL_PROXY_SECRET && timingSafeEqual(internalSecret, env.INTERNAL_PROXY_SECRET)) {
 		return request.headers.get('X-Anemoi-User-Id');
 	}
 	const apiKey = request.headers.get('X-Anemoi-Api-Key');
@@ -253,9 +256,12 @@ export default {
 		forwarded.headers.delete('X-Anemoi-Internal-Secret');
 		forwarded.headers.delete('X-Anemoi-Api-Key');
 		forwarded.headers.delete(RUN_SOURCE_HEADER);
+		forwarded.headers.delete(INTERNAL_TOKEN_HEADER);
+		if (env.INTERNAL_PROXY_SECRET) forwarded.headers.set(INTERNAL_TOKEN_HEADER, env.INTERNAL_PROXY_SECRET);
 
 		const container = getContainer(env.ANEMOI_REAL_API);
-		const fetchContainer: ContainerFetch = (req) => container.fetch(req);
+		const fetchContainer: ContainerFetch = (req) =>
+			container.fetch(withInternalToken(req, env.INTERNAL_PROXY_SECRET));
 
 		// Only a signed-in caller may skip the cache: an anonymous
 		// `Cache-Control: no-cache` (DevTools' "Disable cache" sends one) would

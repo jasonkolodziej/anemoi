@@ -1,5 +1,6 @@
 import type { RequestHandler } from './$types';
 import type { RequestEvent } from '@sveltejs/kit';
+import { workerEnv } from '#lib/server/bindings.ts';
 
 /**
  * Proxies `/api/*` to anemoi-api-real over a Workers service binding
@@ -20,13 +21,14 @@ import type { RequestEvent } from '@sveltejs/kit';
  * which paths are billable to enforce that itself.
  */
 async function proxy(event: RequestEvent): Promise<Response> {
-	const { request, locals, platform, url } = event;
+	const { request, locals, url } = event;
 
 	// `/api/v1/storms` -> `/v1/storms`.
 	const targetPath = url.pathname.slice('/api'.length) || '/';
 
-	const anemoiApi = platform?.env?.ANEMOI_API;
-	const secret = platform?.env?.INTERNAL_PROXY_SECRET;
+	const env = workerEnv();
+	const anemoiApi = env.ANEMOI_API;
+	const secret = env.INTERNAL_PROXY_SECRET;
 
 	const headers = new Headers(request.headers);
 	// The session cookie is between the browser and this Worker only --
@@ -55,8 +57,8 @@ async function proxy(event: RequestEvent): Promise<Response> {
 		return anemoiApi.fetch(proxied);
 	}
 
-	// Plain `vite dev` has no service bindings at all (`platform` is only
-	// populated under `wrangler dev`) -- fall back to a direct fetch so the
+	// Local dev has no INTERNAL_PROXY_SECRET (it's a `wrangler secret`, not
+	// in wrangler.jsonc) and no running anemoi-api-real -- fall back to a direct fetch so the
 	// storm dashboard keeps working against a local `anemoi.api --reload`
 	// with zero Cloudflare tooling, matching this project's dev workflow
 	// before #171. Never used in a real deploy: `anemoiApi`/`secret` are

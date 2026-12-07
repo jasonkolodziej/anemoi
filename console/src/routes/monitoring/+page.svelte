@@ -1,23 +1,23 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { getDriftAll, getSkew, getCalibration } from "$lib/api/endpoints";
-  import { errorDetail, notifyError } from "$lib/notify";
+  import { getDriftAll, getSkew, getCalibration } from "#lib/api/endpoints.ts";
+  import { errorDetail, notifyError } from "#lib/notify.ts";
   import type {
     DriftReportOut,
     SkewReportOut,
     LeadCalibrationOut,
-  } from "$lib/api/types";
+  } from "#lib/api/types.ts";
   import {
     Card,
     CardContent,
     CardHeader,
     CardTitle,
-  } from "$lib/components/ui/card";
-  import { Badge } from "$lib/components/ui/badge";
-  import { colorFor } from "$lib/branding";
+  } from "#lib/components/ui/card/index.ts";
+  import { Badge } from "#lib/components/ui/badge/index.ts";
+  import { colorFor } from "#lib/branding.ts";
   import { AnnotationLine, Area, AreaChart, BarChart } from "layerchart";
-  import * as Chart from "$lib/components/ui/chart";
-  import type { ChartConfig } from "$lib/components/ui/chart";
+  import * as Chart from "#lib/components/ui/chart/index.ts";
+  import type { ChartConfig } from "#lib/components/ui/chart/index.ts";
 
   let drift = $state<DriftReportOut[] | null>(null);
   let skew = $state<SkewReportOut | null>(null);

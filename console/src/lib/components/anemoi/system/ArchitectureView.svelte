@@ -1,6 +1,6 @@
 <script lang="ts">
-	import type { ArchitectureOut } from '$lib/api/types';
-	import { colorFor, god } from '$lib/branding';
+	import type { ArchitectureOut } from '#lib/api/types.ts';
+	import { colorFor, god } from '#lib/branding.ts';
 	import {
 		displayShape,
 		formatParamValue,

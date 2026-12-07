@@ -4,28 +4,28 @@
   import { page } from "$app/state";
   import { goto } from "$app/navigation";
   import type { PageData } from "./$types";
-  import { getStorm, runCycle, getCycle, getSkew } from "$lib/api/endpoints";
-  import { ApiError } from "$lib/api/client";
-  import type { StormDetail, CycleResult, SkewReportOut } from "$lib/api/types";
-  import { listRegistry } from "$lib/api/endpoints";
-  import { pollWhileVisible } from "$lib/poll";
-  import { setWaiterLoading } from "$lib/stores/waiter";
-  import { recall, remember } from "$lib/lastKnown";
-  import { loginHref } from "$lib/auth-return";
-  import { Button } from "$lib/components/ui/button";
-  import { Badge } from "$lib/components/ui/badge";
+  import { getStorm, runCycle, getCycle, getSkew } from "#lib/api/endpoints.ts";
+  import { ApiError } from "#lib/api/client.ts";
+  import type { StormDetail, CycleResult, SkewReportOut } from "#lib/api/types.ts";
+  import { listRegistry } from "#lib/api/endpoints.ts";
+  import { pollWhileVisible } from "#lib/poll.ts";
+  import { setWaiterLoading } from "#lib/stores/waiter.ts";
+  import { recall, remember } from "#lib/lastKnown.ts";
+  import { loginHref } from "#lib/auth-return.ts";
+  import { Button } from "#lib/components/ui/button/index.ts";
+  import { Badge } from "#lib/components/ui/badge/index.ts";
   import {
     Card,
     CardContent,
     CardHeader,
     CardTitle,
-  } from "$lib/components/ui/card";
-  import ConeMap from "$lib/components/anemoi/ConeMap.svelte";
-  import ModelStatusPanel from "$lib/components/anemoi/ModelStatusPanel.svelte";
-  import IntensityPDFChart from "$lib/components/anemoi/IntensityPDFChart.svelte";
-  import RIFlagBanner from "$lib/components/anemoi/RIFlagBanner.svelte";
-  import FlagsList from "$lib/components/anemoi/FlagsList.svelte";
-  import CycleDateTimePicker from "$lib/components/anemoi/CycleDateTimePicker.svelte";
+  } from "#lib/components/ui/card/index.ts";
+  import ConeMap from "#lib/components/anemoi/ConeMap.svelte";
+  import ModelStatusPanel from "#lib/components/anemoi/ModelStatusPanel.svelte";
+  import IntensityPDFChart from "#lib/components/anemoi/IntensityPDFChart.svelte";
+  import RIFlagBanner from "#lib/components/anemoi/RIFlagBanner.svelte";
+  import FlagsList from "#lib/components/anemoi/FlagsList.svelte";
+  import CycleDateTimePicker from "#lib/components/anemoi/CycleDateTimePicker.svelte";
   import {
     cn,
     CYCLE_RUN_DELAY_MIN,
@@ -37,7 +37,7 @@
     formatUtc,
     parseCycleLabel,
     runnableCycleRange,
-  } from "$lib/utils";
+  } from "#lib/utils.ts";
 
   let { data }: { data: PageData } = $props();
 

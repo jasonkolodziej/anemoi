@@ -1,4 +1,4 @@
-import type { Mandatory } from "$lib/utilities/generics";
+import type { Mandatory } from "#lib/utilities/generics.ts";
 /**
  * Standard OpenID Connect address claim.
  * The Address Claim represents a physical mailing address.

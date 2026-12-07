@@ -11,11 +11,11 @@
 	 */
 	import { Dialog } from "bits-ui";
 	import { page } from "$app/state";
-	import { cn } from "$lib/utils";
-	import HurricaneIcon from "$lib/components/anemoi/HurricaneIcon.svelte";
-	import Github from "$lib/icons/github.svelte";
-	import { consent } from "$lib/consent.svelte";
-	import type { NavEntry } from "$lib/components/navigation/navigation-menu.svelte";
+	import { cn } from "#lib/utils.ts";
+	import HurricaneIcon from "#lib/components/anemoi/HurricaneIcon.svelte";
+	import Github from "#lib/icons/github.svelte";
+	import { consent } from "#lib/consent.svelte.ts";
+	import type { NavEntry } from "#lib/components/navigation/navigation-menu.svelte";
 
 	interface Props {
 		nav: NavEntry[];
