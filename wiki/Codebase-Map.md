@@ -150,6 +150,7 @@ wiki/                      source of the GitHub wiki, published on merge by .git
 │                          graphify (knowledge graph) · build-training-image · sync-issue-to-project
 └── scripts/               deploy-plan.sh (what to test/deploy), publish-wiki.sh,
                            smoke-test-image.sh (start an image before it ships),
+                           check-api-auth.sh (who the built API image lets in),
                            build-graph.sh + commit-graph.sh (graphify-out/ rebuild)
 graphify-out/              code knowledge graph for agents, rebuilt by CI (see below)
 ```

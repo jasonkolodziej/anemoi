@@ -134,6 +134,7 @@ The list names these uses, not every reader: fusion also reads `besttrack_workin
 - A second run of a label while one is executing → `409` `in_progress`.
 - A label before the storm's first fix, or more than 12 h after its latest → `400`.
 - The API image requires a signed-in caller (`X-Anemoi-User-Id`, set by the Worker) on manual runs (`ANEMOI_REQUIRE_CALLER`); the demo state runs anything.
+- `X-Anemoi-User-Id` and `X-Anemoi-Run-Source: scheduled` count only on a request carrying the Worker's internal token. An API-key caller's copies are ignored, so it runs as an anonymous manual caller: it can't pose as the scheduler or an operator.
 
 A `409` body is `{"detail": "<message>", "code": "<code>"}`. Every result carries `run`: `{"source": "scheduled" | "manual", "overrides": [...]}`, naming the request fields that moved its inputs off the operational defaults (`lat`, `lon`, `wind_kt`, `members`, `worst_case`, `coastline`). `run` is `null` on results stored before #212.
 
