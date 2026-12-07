@@ -963,6 +963,8 @@ Phase 1 of docs/multi_basin.md after its first training run (decision 57), track
 - The other `/v1` routes accept the token or `X-Anemoi-Api-Key` whenever either is configured. With neither configured, local development is unchanged.
 - Every secret comparison is constant time: `hmac.compare_digest` in the container, an XOR loop in the Worker.
 
+**RSS microwave over HTTPS, FTP kept as a deprecated backup.** The scan flagged the RSS login crossing the network in clear. FTPS was the first fix, but checked live (2026-12-06) `ftp.remss.com` refuses it (`502 Explicit TLS authentication not allowed`). RSS serves the same files at `https://data.remss.com` with no account; F18's newest file had the same name, size and timestamp on both servers. The fetch uses HTTPS, with certificate and hostname verified and redirects refused. FTP stays as a deprecated backup for a day HTTPS answers 404, and only with `RSS_FTP_*` credentials. Since RSS refuses FTPS, the backup needs `RSS_FTP_ALLOW_PLAINTEXT=1` to log in at all. No other HTTPS failure falls back: a broken connection must not be a way to push the fetch onto plain FTP.
+
 **Left as is.** `/v1/monitoring/skew` stays public at the Worker, because the public storm page reads it. Drift, calibration and retraining still need a signed-in console user there (`routing.ts`).
 
 **Enforced by** `tests/test_api_auth.py` and `docker/api/test/containerAuth.test.ts`.
