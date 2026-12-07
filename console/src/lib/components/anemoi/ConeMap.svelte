@@ -44,10 +44,10 @@
    * it just used to be discarded once fusion had it -- surfaced
    * end-to-end for this. The concept mock's raw Skiron ensemble-member
    * polylines are a different story: `ConeSegmentOut` is one aggregate
-   * radius per lead time, not per-member positions, so there is no
-   * real per-member geometry to draw -- the cone hull rendered here is
-   * the honest equivalent of that spread, and its own legend entry says
-   * so ("uncertainty cone"). The legend itself is real
+   * radius per lead time, not per-member positions, so this map draws
+   * the cone hull as that spread, and its own legend entry says so
+   * ("uncertainty cone"). The members themselves are drawn on the
+   * signed-in analysis page (`AnalysisMap`, Decision Log #72). The legend itself is real
    * and clickable (each entry toggles its own layer's real MapLibre
    * `visibility`), not just a static key the way the concept mock's
    * map-embedded legend was.
@@ -390,9 +390,8 @@
   // layout property, which just hides/shows already-rendered geometry
   // (no re-fetch, no source rebuild). "Spread" has no separate toggle
   // of its own: the cone *is* this app's real representation of
-  // spread (see the module docstring for why raw per-member polylines
-  // -- what the concept mock drew -- aren't real data here), so
-  // toggling "cone" toggles the same thing.
+  // spread on this page (members are drawn on the analysis page; see
+  // the module docstring), so toggling "cone" toggles the same thing.
   let visible = $state({
     currentFix: true,
     archiveTrack: true,

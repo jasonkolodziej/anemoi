@@ -188,6 +188,32 @@ def test_run_cycle_matches_dissemination_shape(client):
     assert r2.json()["payload"]["cycle"] == "20260806_06Z"
 
 
+def test_cycle_analysis_carries_members_and_weights_by_lead(client):
+    storm_id = client.get("/v1/storms").json()[0]["storm_id"]
+    r = client.post(f"/v1/storms/{storm_id}/cycles", json={"cycle": "20260806_06Z", "members": 12})
+    assert r.status_code == 201
+
+    r = client.get(f"/v1/storms/{storm_id}/cycles/20260806_06Z/analysis")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["cycle"] == "20260806_06Z"
+    assert body["fusion"] == "demo"
+    # The demo ensemble is the climatological generator, and says so.
+    assert body["ensemble_basis"] in {"diffusion", "climatological"}
+    assert len(body["members"]) == 12
+    assert all(len(m["track"]) == len(body["lead_hours"]) for m in body["members"])
+    # One weight per lead per model, summing to 1 at each lead.
+    rows = body["fusion_weights_by_lead"]
+    assert rows and all(len(row) == len(body["lead_hours"]) for row in rows.values())
+    for i in range(len(body["lead_hours"])):
+        assert abs(sum(row[i] for row in rows.values()) - 1.0) < 1e-3
+    assert body["has_fields"] is False
+
+    # Demo cycles read no gridded fields: 404, not an empty grid.
+    assert client.get(f"/v1/storms/{storm_id}/cycles/20260806_06Z/fields").status_code == 404
+    assert client.get(f"/v1/storms/{storm_id}/cycles/20990101_00Z/analysis").status_code == 404
+
+
 def test_registry_has_all_seven_models(client):
     r = client.get("/v1/registry")
     assert r.status_code == 200
@@ -294,3 +320,13 @@ def test_the_demo_starts_where_the_working_directory_is_read_only(tmp_path, monk
         assert state.list_storms()
     finally:
         locked.chmod(0o755)
+
+
+def test_ensemble_calibration_route_serves_every_lead(client):
+    r = client.get("/v1/monitoring/ensemble-calibration")
+    assert r.status_code == 200
+    body = r.json()
+    assert [row["lead_hours"] for row in body] == [12, 24, 36, 48, 72, 96, 120]
+    for row in body:
+        assert row["n_cases"] == sum(row["wind_rank_histogram"])
+        assert 0 < row["track_ratio"]

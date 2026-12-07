@@ -368,7 +368,9 @@ def _real_fusion_forecast(
     registry: ModelRegistry, checkpoint_store: CheckpointStore,
     track: Track, current: Fix, per_model_abs: dict[str, np.ndarray],
     used_versions: dict[str, int],
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict[str, float], int] | None:
+) -> tuple[
+    np.ndarray, np.ndarray, np.ndarray, dict[str, float], int, dict[str, tuple[float, ...]],
+] | None:
     """The real, learned `ConsensusFusion` combination -- only possible
     when all five real Group 1 predictions are present, `fusion` itself
     has a registered version, there's enough real history for its context
@@ -421,13 +423,17 @@ def _real_fusion_forecast(
         pred_t = torch.as_tensor(predictions[None], dtype=torch.float32)
         ctx_t = torch.as_tensor(context[None], dtype=torch.float32)
         out = model(pred_t, ctx_t)[0].cpu().numpy()
-        # model.weights() -> (1, n_leads, n_models); average over leads for
-        # one real per-model summary weight (DeterministicForecast
-        # .contributors is dict[str, float], not per-lead).
+        # model.weights() -> (1, n_leads, n_models). `contributors` is the
+        # mean over leads (one number per model); the per-lead rows are kept
+        # too, for the signed-in analysis view.
         per_lead_weights = model.weights(ctx_t)[0].cpu().numpy()
     mean_weights = per_lead_weights.mean(axis=0)
     contributors = dict(zip(_GROUP1_LIVE_MODELS, (float(w) for w in mean_weights), strict=True))
-    return out[:, 0], out[:, 1], out[:, 2], contributors, version.version
+    by_lead = {
+        name: tuple(float(w) for w in per_lead_weights[:, i])
+        for i, name in enumerate(_GROUP1_LIVE_MODELS)
+    }
+    return out[:, 0], out[:, 1], out[:, 2], contributors, version.version, by_lead
 
 
 def build_real_deterministic_fn(
@@ -616,7 +622,7 @@ def build_real_deterministic_fn(
         )
         model_versions = dict(used_versions)
         if real_fusion is not None:
-            lats, lons, winds, contributors, fusion_version = real_fusion
+            lats, lons, winds, contributors, fusion_version, weights_by_lead = real_fusion
             model_versions["fusion"] = fusion_version
             fusion = "learned"
         else:
@@ -631,6 +637,12 @@ def build_real_deterministic_fn(
                 lons += w * abs_pred[:, 1]
                 winds += w * abs_pred[:, 2]
             contributors = {name: weights[name] for name in per_model_abs}
+            # One weight for every lead: flat rows, so the view can draw
+            # either path the same way.
+            weights_by_lead = {
+                name: tuple(float(weights[name]) for _ in range(n_leads))
+                for name in per_model_abs
+            }
 
         return DeterministicForecast(
             target_time=plan.target_time, lead_hours=DEFAULT_LEADS,
@@ -644,6 +656,7 @@ def build_real_deterministic_fn(
                 or getattr(fields_fetcher, "source_name", "unknown")
             ),
             input_skew=input_skew,
+            fusion_weights_by_lead=weights_by_lead,
         )
 
     return deterministic_fn

@@ -218,7 +218,11 @@ ADAPTERS = {
 #: nothing reads, because they only fetch or cache it: what they produce must
 #: not reach a model, a label or a verification score. Empty today. Each
 #: entry is a claim for a reviewer to check, since the scan can't.
-FETCH_ONLY_IMPORTERS: dict[str, set[str]] = {}
+FETCH_ONLY_IMPORTERS: dict[str, set[str]] = {
+    # The analysis page's imagery (Decision Log #72): fetched, stored and
+    # served for people to look at; no model, label or score reads it.
+    "real_goes": {"api/convert.py", "api/real_state.py"},
+}
 
 #: Modules that import by a computed name, which the scan can't follow. Both
 #: load only their own siblings in `anemoi.models`.

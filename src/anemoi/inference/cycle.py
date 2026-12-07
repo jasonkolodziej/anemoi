@@ -94,6 +94,13 @@ class DeterministicForecast:
     #: Gridded models fed fields of a different forecast hour than they were
     #: trained on, with what each was trained on and fed (#215).
     input_skew: dict[str, str] = field(default_factory=dict)
+    #: The weight each contributing model got at each lead, keyed like
+    #: ``contributors`` (``len(lead_hours)`` values each). ``learned``
+    #: fusion weights every lead separately (`ConsensusFusion.weights`);
+    #: ``contributors`` is their mean. The ``inverse_error`` consensus uses
+    #: one weight for every lead, so its rows are flat. Empty for the
+    #: synthetic fallback and `DemoState`.
+    fusion_weights_by_lead: dict[str, tuple[float, ...]] = field(default_factory=dict)
 
     def at(self, lead: int) -> tuple[float, float, float]:
         i = self.lead_hours.index(lead)
@@ -140,6 +147,15 @@ class CycleOutput:
     #: digest. Model versions, fusion and gridded source live on
     #: ``deterministic``. `None` outside the API.
     provenance: dict | None = None
+    #: The ensemble the products were built from: Anemoi-Spread's members,
+    #: or the climatological fallback's when it failed (the
+    #: ``spread_fallback:`` flag says which). Kept for the signed-in
+    #: analysis view; the served products only summarise them.
+    members: tuple[EnsembleMember, ...] = ()
+    #: The storm-centred gridded fields the Group 1 models read
+    #: (`data.features.GriddedFields`), set by the API state that fetched
+    #: them; `None` when there were none.
+    fields: object | None = None
 
     @property
     def label(self) -> str:
@@ -328,6 +344,7 @@ def run_cycle(
         flags=tuple(flags),
         completed_at=now or plan.spread_ready_target,
         coastline=coastline,
+        members=tuple(members),
     )
 
 

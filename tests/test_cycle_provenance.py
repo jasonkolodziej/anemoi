@@ -246,6 +246,127 @@ def test_the_gridded_fields_a_cycle_read_are_kept(client, s3, monkeypatch):
     assert json.loads(s3.objects[keys[1]])["fields"] == "fields.npz"
 
 
+def test_analysis_and_fields_are_served_and_survive_a_restart(client, s3, monkeypatch, tmp_path):
+    """The signed-in analysis view: members, per-lead weights and the
+    gridded fields the cycle read, from memory and again after a restart."""
+    import numpy as np
+
+    from anemoi.api import real_state
+    from anemoi.data.features import GriddedFields
+    from anemoi.data.sources import Flavor
+    from anemoi.time_utils import NWPCycleSelection
+
+    grid = np.linspace(1000.0, 1012.0, 41 * 41).reshape(41, 41)
+    flat = np.full((41, 41), 1.0)
+    target = T0 + timedelta(hours=18)
+    fields = GriddedFields(
+        valid_time=target, flavor=Flavor.GDAS_FINETUNE, u200=flat, v200=flat,
+        u850=flat, v850=flat, z500=flat * 5750, rh700=flat * 60, t700=flat * 280,
+        mslp=grid, sst=flat * 28, ohc=flat * 60, nwp_lead_hours=6, source="gfs-test",
+    )
+    selection = NWPCycleSelection(
+        target_time=target, nwp_cycle=target - timedelta(hours=6),
+        lag_hours=6, forecast_hour=6, degraded=False,
+    )
+    monkeypatch.setattr(
+        "anemoi.training.real_inference_live.fetch_live_nwp", lambda *a, **k: (fields, selection),
+    )
+    ran = client.post(
+        "/v1/storms/AL012026/cycles", json={"cycle": "20260901_18Z", "members": 6},
+        headers=SCHED,
+    )
+    assert ran.status_code == 201
+    fix = ran.json()["provenance"]["fix"]
+
+    def check(analysis, served_fields):
+        assert analysis["fusion"] == "synthetic"
+        assert analysis["ensemble_basis"] == "climatological"  # no diffusion model here
+        assert len(analysis["members"]) == 6
+        assert analysis["has_fields"] in (True, False)
+        assert served_fields["nwp_lead_hours"] == 6
+        assert served_fields["source"] == "gfs-test"
+        assert len(served_fields["lats"]) == len(served_fields["lons"]) == 41
+        assert abs(served_fields["lats"][20] - fix["lat"]) <= 0.125
+        assert abs(served_fields["lons"][20] - fix["lon"]) <= 0.125
+        by_name = {f["name"]: f for f in served_fields["fields"]}
+        assert by_name["mslp"]["units"] == "hPa"
+        assert by_name["mslp"]["constant"] is False
+        assert by_name["mslp"]["min"] == pytest.approx(1000.0)
+        assert by_name["sst"]["constant"] is True  # a placeholder, and labelled one
+
+    base = "/v1/storms/AL012026/cycles/20260901_18Z"
+    first = client.get(f"{base}/analysis").json()
+    assert first["has_fields"] is True
+    check(first, client.get(f"{base}/fields").json())
+    assert any(k.startswith("api/cycle-analysis/AL012026/") for k in s3.objects)
+
+    # A cold start: nothing in memory, everything read back from the store.
+    old = real_state._REAL_STATE
+    real_state._REAL_STATE = real_state.RealState(
+        hurdat2_path=str(tmp_path / "hurdat2.txt"), registry_root=str(tmp_path / "registry2"),
+        checkpoint_store=old._checkpoint_store, cache_dir=str(tmp_path / "gdas2"),
+    )
+    restored = client.get(f"{base}/analysis")
+    assert restored.status_code == 200
+    assert restored.json() == first
+    check(restored.json(), client.get(f"{base}/fields").json())
+
+
+def test_a_satellite_image_is_fetched_once_and_quantised(client, s3, monkeypatch, tmp_path):
+    import base64
+
+    import numpy as np
+
+    from anemoi.api import real_state
+    from anemoi.data.real_goes import GoesImage
+
+    calls = []
+    values = np.linspace(200.0, 300.0, 16).reshape(4, 4)
+    values[0, 0] = np.nan  # a pixel the quality flag rejected
+
+    def fake_fetch(valid_time, lat, lon, *, channel, satellite, size=256):
+        calls.append((valid_time, lat, lon, channel, satellite))
+        return GoesImage(satellite=satellite, band=14, values=values,
+                         scan_start=valid_time.replace(tzinfo=None), url="https://x/y")
+
+    monkeypatch.setattr("anemoi.data.real_goes.fetch_goes_image", fake_fetch)
+    ran = client.post("/v1/storms/AL012026/cycles", json={"cycle": "20260901_18Z"}, headers=SCHED)
+    assert ran.status_code == 201
+    fix = ran.json()["provenance"]["fix"]
+
+    url = "/v1/storms/AL012026/cycles/20260901_18Z/satellite"
+    body = client.get(url).json()
+    assert (body["channel"], body["band"], body["size"]) == ("ir", 14, 4)
+    # A 2026 Atlantic storm is GOES-East, which G19 has been since 2025.
+    assert body["satellite"] == "G19" and calls[0][4] == "G19"
+    assert (body["center_lat"], body["center_lon"]) == (fix["lat"], fix["lon"])
+    raw = np.frombuffer(base64.b64decode(body["data_b64"]), dtype=np.uint8)
+    assert raw[0] == 255 and raw[1] == 0 and raw[-1] == 254
+    assert (body["min_k"], body["max_k"]) == pytest.approx((values[0, 1], 300.0))
+
+    assert client.get(url).status_code == 200
+    assert len(calls) == 1  # served from memory
+
+    old = real_state._REAL_STATE
+    real_state._REAL_STATE = real_state.RealState(
+        hurdat2_path=str(tmp_path / "hurdat2.txt"), registry_root=str(tmp_path / "registry3"),
+        checkpoint_store=old._checkpoint_store, cache_dir=str(tmp_path / "gdas3"),
+    )
+    assert client.get(url).json() == body
+    assert len(calls) == 1  # and from the store after a restart
+
+    assert client.get(url, params={"channel": "vis"}).status_code == 422
+
+
+def test_satellite_for_picks_the_operational_goes():
+    from anemoi.data.real_goes import satellite_for
+
+    assert satellite_for("AL", datetime(2024, 9, 1, tzinfo=UTC)) == "G16"
+    assert satellite_for("AL", datetime(2026, 9, 1, tzinfo=UTC)) == "G19"
+    assert satellite_for("EP", datetime(2022, 9, 1, tzinfo=UTC)) == "G17"
+    assert satellite_for("CP", datetime(2026, 9, 1, tzinfo=UTC)) == "G18"
+
+
 def test_late_vitals_on_a_live_storm_read_as_estimated(client, monkeypatch):
     now_start = floor_synoptic(datetime.now(UTC))
     live = Track(storm_id="EP972026", fixes=tuple(

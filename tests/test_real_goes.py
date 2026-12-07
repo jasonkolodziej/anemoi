@@ -96,8 +96,10 @@ def test_find_real_scan_rejects_an_unknown_satellite():
         _find_real_scan("G99", "ABI-L2-CMIPF", datetime(2026, 9, 22, 18, 0, 0))
 
 
-def test_both_real_satellites_are_registered():
-    assert set(GOES_BUCKETS) == {"G18", "G19"}
+def test_current_and_previous_satellites_are_registered():
+    # G16 and G17 are the satellites G19 and G18 replaced; the analysis
+    # page's imagery needs them for cycles before the handovers.
+    assert set(GOES_BUCKETS) == {"G16", "G17", "G18", "G19"}
     assert GOES_BUCKETS["G19"] == "noaa-goes19"
     assert GOES_BUCKETS["G18"] == "noaa-goes18"
 

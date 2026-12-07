@@ -42,13 +42,20 @@ export function cycleRunStormId(method: string, pathname: string): string | null
  *   /v1/retraining/...                 what's due to retrain
  *   /v1/monitoring/drift[/{model}]     input drift
  *   /v1/monitoring/calibration         spread/skill per lead
+ *   /v1/monitoring/ensemble-calibration  spread-skill ratios, rank histograms
  *   /v1/sources                        the data source registry
+ *   /v1/storms/{id}/cycles/{cycle}/analysis   ensemble members, fusion
+ *                                      weights by lead, environment vector
+ *   /v1/storms/{id}/cycles/{cycle}/fields     the gridded fields the
+ *                                      models read
+ *   /v1/storms/{id}/cycles/{cycle}/satellite  GOES imagery around the fix
+ *                                      (also fetches from NOAA)
  *
  * Not the registry listing, the active pin or /v1/monitoring/skew: the
  * public storm page reads those. An API key counts as signed in.
  * Matched on the decoded path, like the cycle gate. */
 const SIGNED_IN_READ_RE =
-	/^\/v1\/(registry\/[^/]+\/architecture|retraining(\/.*)?|monitoring\/drift(\/[^/]+)?|monitoring\/calibration|sources)\/?$/i;
+	/^\/v1\/(registry\/[^/]+\/architecture|retraining(\/.*)?|monitoring\/drift(\/[^/]+)?|monitoring\/(ensemble-)?calibration|sources|storms\/[^/]+\/cycles\/[^/]+\/(analysis|fields|satellite))\/?$/i;
 
 /** Does this request need a resolved user? Any method -- a read gated here
  * is gated whatever it's sent as. An undecodable path is already refused by

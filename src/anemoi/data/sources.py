@@ -138,7 +138,7 @@ REGISTRY: dict[str, DataSource] = {
         ),
         DataSource(
             key="goes",
-            provider="NOAA AWS (GOES-18/19) -- implemented, data.real_goes",
+            provider="NOAA AWS (GOES-16/17/18/19) -- implemented, data.real_goes",
             role=Role.OPERATIONAL,
             typical_latency=5 * _M,
             max_latency=20 * _M,
@@ -151,7 +151,8 @@ REGISTRY: dict[str, DataSource] = {
                 "real ~430 MB full-disk file, not a full download) and real "
                 "pyproj geostationary-projection geolocation (verified "
                 "against a real active storm's real position). "
-                "DQF-flagged pixels masked to NaN, not presented as good."
+                "DQF-flagged pixels masked to NaN, not presented as good. "
+                "Shown on the signed-in analysis page; no model reads it yet."
             ),
         ),
         DataSource(

@@ -4,18 +4,19 @@ follow-up -- "build 4" from that issue's own discussion).
 `training.spread_backtest` (#10) already answers a real research question
 offline: if the cone were rebuilt from raw ensemble members against a
 fixed 2023-2025 validation split, would it be calibrated? That tool needs
-raw per-member positions, which are sampled and then discarded once the
-served cone/intensity-PDF aggregates are computed -- nothing durable keeps
-them today, and threading them all the way through `inference.cycle
-.run_cycle`'s real, already-tested pipeline just to persist them would be
-a real, invasive change for a monitoring surface, not the pipeline itself.
+raw per-member positions. Live cycles have kept theirs since Decision
+Log #72 (`api.cycle_store.save_cycle_analysis`), so this module also
+scores each due lead against them (`_ensemble_scores`, aggregated by
+`calibrate_ensemble`): spread against ensemble-mean error, and where the
+observed intensity fell among the members. Cycles run before that carry
+no member scores.
 
-This module answers a narrower, more directly product-facing question
-instead, using data that is *already* durably stored: **was the cone and
-intensity band this system actually served to a real user right, once the
-real truth became known?** No raw members needed -- only the already-
-served `api.schemas.CycleResult` (#175, durably persisted by every real
-cycle) and the storm's own real subsequent fixes.
+Its first job is a narrower, more directly product-facing question, using
+data that is *already* durably stored: **was the cone and intensity band
+this system actually served to a real user right, once the real truth
+became known?** No raw members needed -- only the already-served
+`api.schemas.CycleResult` (#175, durably persisted by every real cycle)
+and the storm's own real subsequent fixes.
 
 That second part is also why this doesn't need `monitoring.skew_audit`'s
 own offline-replay machinery (a separate durable "operational record" of
@@ -114,6 +115,43 @@ class CalibrationSample:
     #: samples recorded before this was tracked -- genuinely unknown, not
     #: assumed to be either.
     ensemble_size: int | None = None
+    #: Ensemble verification against the raw members, when the cycle's
+    #: members were kept (`api.cycle_store.save_cycle_analysis`); ``None``
+    #: for earlier cycles. Track: the ensemble mean's distance from the
+    #: truth, and the members' RMS distance from that mean (ddof=1).
+    track_error_nm: float | None = None
+    track_spread_nm: float | None = None
+    #: Intensity: ensemble mean minus truth, the members' standard
+    #: deviation (ddof=1), and where the truth fell among the members as
+    #: ``(rank + 0.5) / (n + 1)`` -- uniform on (0, 1) for a calibrated
+    #: ensemble, whatever its size.
+    wind_error_kt: float | None = None
+    wind_spread_kt: float | None = None
+    wind_rank_fraction: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class LeadEnsembleCalibration:
+    """Spread-skill and the rank histogram for one lead, over every sample
+    whose cycle kept its members. A ratio near 1 and a flat histogram are
+    consistent with a calibrated ensemble; read the histogram with Hamill
+    (2001) in hand (`metrics.probabilistic.rank_histogram`)."""
+
+    lead_hours: int
+    n_cases: int
+    track_spread_nm: float | None
+    track_rmse_nm: float | None
+    track_ratio: float | None
+    wind_spread_kt: float | None
+    wind_rmse_kt: float | None
+    wind_ratio: float | None
+    #: Counts of ``wind_rank_fraction`` in `RANK_BINS` equal bins.
+    wind_rank_histogram: list[int]
+
+
+#: Bins of the rank histogram. Ensembles of different sizes share it
+#: because each rank is first mapped onto (0, 1).
+RANK_BINS = 10
 
 
 @dataclass(frozen=True, slots=True)
@@ -161,6 +199,11 @@ def _sample_to_dict(s: CalibrationSample) -> dict[str, Any]:
         "intensity_hit": s.intensity_hit,
         "audited_at": s.audited_at.isoformat(),
         "ensemble_size": s.ensemble_size,
+        "track_error_nm": s.track_error_nm,
+        "track_spread_nm": s.track_spread_nm,
+        "wind_error_kt": s.wind_error_kt,
+        "wind_spread_kt": s.wind_spread_kt,
+        "wind_rank_fraction": s.wind_rank_fraction,
     }
 
 
@@ -176,6 +219,11 @@ def _sample_from_dict(d: dict[str, Any]) -> CalibrationSample:
         # .get: samples persisted before this was tracked have no such key,
         # and the corpus is durable (R2) -- it must keep loading.
         ensemble_size=d.get("ensemble_size"),
+        track_error_nm=d.get("track_error_nm"),
+        track_spread_nm=d.get("track_spread_nm"),
+        wind_error_kt=d.get("wind_error_kt"),
+        wind_spread_kt=d.get("wind_spread_kt"),
+        wind_rank_fraction=d.get("wind_rank_fraction"),
     )
 
 
@@ -266,6 +314,37 @@ def audit_due(target_time: datetime, lead_hours: int, now: datetime) -> bool:
     return now >= target_time + timedelta(hours=lead_hours)
 
 
+def _ensemble_scores(
+    members_at_lead: list[tuple[float, float, float]], truth: Fix,
+) -> dict[str, float]:
+    """Track and intensity verification of one lead's members against the
+    truth (see `CalibrationSample`). Empty with fewer than two members."""
+    import numpy as np
+
+    n = len(members_at_lead)
+    if n < 2:
+        return {}
+    arr = np.asarray(members_at_lead, dtype=float)
+    wind = arr[:, 2]
+    # Mean position on the sphere's surface, via unit vectors: a plain lon
+    # mean breaks across the dateline.
+    lat_r, lon_r = np.radians(arr[:, 0]), np.radians(arr[:, 1])
+    x = (np.cos(lat_r) * np.cos(lon_r)).mean()
+    y = (np.cos(lat_r) * np.sin(lon_r)).mean()
+    z = np.sin(lat_r).mean()
+    mean_lat = float(np.degrees(np.arctan2(z, np.hypot(x, y))))
+    mean_lon = float(np.degrees(np.arctan2(y, x)))
+    dist = np.asarray(haversine_nm(arr[:, 0], arr[:, 1], mean_lat, mean_lon))
+    rank = int((wind < truth.max_wind_kt).sum())
+    return {
+        "track_error_nm": float(haversine_nm(mean_lat, mean_lon, truth.lat, truth.lon)),
+        "track_spread_nm": float(np.sqrt((dist**2).sum() / (n - 1))),
+        "wind_error_kt": float(wind.mean() - truth.max_wind_kt),
+        "wind_spread_kt": float(wind.std(ddof=1)),
+        "wind_rank_fraction": (rank + 0.5) / (n + 1),
+    }
+
+
 def audit_cycle(
     storm_id: str,
     result: CycleResult,
@@ -273,6 +352,7 @@ def audit_cycle(
     *,
     now: datetime,
     already_audited: set[str],
+    members: list[list[tuple[int, float, float, float]]] | None = None,
 ) -> list[CalibrationSample]:
     """Score every lead of one real stored cycle that's newly due and not
     already audited, against the storm's real fixes at hand -- keyed by
@@ -281,8 +361,16 @@ def audit_cycle(
     (`Fix.__post_init__`/`time_utils.require_synoptic` enforce it on one
     side, ``lead_hours`` being a multiple of the synoptic spacing on the
     other), so there is no real ambiguity to resolve.
+
+    ``members``, when the cycle kept them, is each member's track as
+    ``(lead_hours, lat, lon, wind_kt)`` rows; each sample then also carries
+    the ensemble's spread, error and rank (`_ensemble_scores`).
     """
     target_time = parse_cycle_label(result.payload.cycle)
+    by_lead_members: dict[int, list[tuple[float, float, float]]] = {}
+    for track in members or ():
+        for lead, lat, lon, wind in track:
+            by_lead_members.setdefault(lead, []).append((lat, lon, wind))
     cone_by_lead = {seg.lead_hours: seg for seg in result.payload.cone}
     pdf_by_lead = {p.lead_hours: p for p in result.products.intensity_pdf}
     lead_hours = sorted(set(cone_by_lead) | set(pdf_by_lead))
@@ -319,6 +407,7 @@ def audit_cycle(
                 intensity_hit=intensity_hit,
                 audited_at=now,
                 ensemble_size=result.payload.ensemble_size,
+                **_ensemble_scores(by_lead_members.get(lead, []), truth),
             )
         )
     return samples
@@ -348,7 +437,7 @@ def audit_storm(
     stored cycle is downloaded on every call, which grows with each cycle a
     storm accumulates.
     """
-    from ..api.cycle_store import load_cycle_result
+    from ..api.cycle_store import load_cycle_analysis, load_cycle_result
 
     now = now or datetime.now(UTC)
     fixes_by_time = {f.valid_time: f for f in fixes}
@@ -367,8 +456,19 @@ def audit_storm(
             result = load_cycle_result(checkpoint_store, storm_id, label)
         except Exception:  # noqa: BLE001 - one bad/unreadable cycle must not sink the rest
             continue
+        try:
+            analysis = load_cycle_analysis(checkpoint_store, storm_id, label)
+        except Exception:  # noqa: BLE001 - members are optional; audit without them
+            analysis = None
+        members = (
+            [[(p.lead_hours, p.lat, p.lon, p.wind_kt) for p in m.track] for m in analysis.members]
+            if analysis is not None else None
+        )
         new_samples.extend(
-            audit_cycle(storm_id, result, fixes_by_time, now=now, already_audited=audited)
+            audit_cycle(
+                storm_id, result, fixes_by_time, now=now, already_audited=audited,
+                members=members,
+            )
         )
 
     if new_samples:
@@ -445,4 +545,44 @@ def calibrate_products(samples: list[CalibrationSample]) -> list[LeadProductCali
                     ensemble_size_max=max(seen) if seen else None,
                 )
             )
+    return reports
+
+
+def calibrate_ensemble(samples: list[CalibrationSample]) -> list[LeadEnsembleCalibration]:
+    """Spread-skill and the rank histogram per lead, over the samples that
+    carry member scores. Spread and RMSE are both averaged in variance
+    space, as `metrics.probabilistic.spread_skill` does. Pure, no I/O."""
+    import math
+
+    by_lead: dict[int, list[CalibrationSample]] = {}
+    for s in samples:
+        if s.track_spread_nm is not None and s.track_error_nm is not None:
+            by_lead.setdefault(s.lead_hours, []).append(s)
+
+    def rms(values: list[float]) -> float | None:
+        return math.sqrt(sum(v * v for v in values) / len(values)) if values else None
+
+    def ratio(spread: float | None, rmse: float | None) -> float | None:
+        return spread / rmse if spread is not None and rmse else None
+
+    reports = []
+    for lead in sorted(by_lead):
+        group = by_lead[lead]
+        track_spread = rms([s.track_spread_nm for s in group])
+        track_rmse = rms([s.track_error_nm for s in group])
+        winds = [s for s in group if s.wind_spread_kt is not None and s.wind_error_kt is not None]
+        wind_spread = rms([s.wind_spread_kt for s in winds])
+        wind_rmse = rms([s.wind_error_kt for s in winds])
+        histogram = [0] * RANK_BINS
+        for s in group:
+            if s.wind_rank_fraction is not None:
+                histogram[min(int(s.wind_rank_fraction * RANK_BINS), RANK_BINS - 1)] += 1
+        reports.append(LeadEnsembleCalibration(
+            lead_hours=lead, n_cases=len(group),
+            track_spread_nm=track_spread, track_rmse_nm=track_rmse,
+            track_ratio=ratio(track_spread, track_rmse),
+            wind_spread_kt=wind_spread, wind_rmse_kt=wind_rmse,
+            wind_ratio=ratio(wind_spread, wind_rmse),
+            wind_rank_histogram=histogram,
+        ))
     return reports

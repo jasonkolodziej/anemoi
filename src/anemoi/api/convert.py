@@ -241,3 +241,134 @@ def retrain_job_out(job: RetrainJob) -> s.RetrainJobOut:
         note=job.note,
         trigger_tag=job.trigger_tag.value,
     )
+
+
+def _track_points(lead_hours, lats, lons, winds) -> list[s.TrackPointOut]:
+    return [
+        s.TrackPointOut(
+            lead_hours=lh, lat=round(float(lat), 3), lon=round(float(lon), 3),
+            wind_kt=round(float(w), 1),
+        )
+        for lh, lat, lon, w in zip(lead_hours, lats, lons, winds, strict=True)
+    ]
+
+
+def cycle_analysis_out(storm_id: str, output: CycleOutput) -> s.CycleAnalysis:
+    """The signed-in analysis view of a cycle (`schemas.CycleAnalysis`)."""
+    from ..data.features import FEATURE_NAMES
+
+    det = output.deterministic
+    env = det.env_features
+    env_out = (
+        [] if env is None
+        else [
+            s.EnvFeatureOut(name=name, value=round(float(v), 3))
+            for name, v in zip(FEATURE_NAMES, env, strict=True)
+        ]
+    )
+    fallback = any(flag.startswith("spread_fallback:") for flag in output.flags)
+    return s.CycleAnalysis(
+        storm_id=storm_id,
+        cycle=output.label,
+        lead_hours=list(det.lead_hours),
+        fusion=det.fusion,
+        fusion_weights_by_lead={
+            name: [round(float(w), 4) for w in row]
+            for name, row in det.fusion_weights_by_lead.items()
+        },
+        env_features=env_out,
+        ensemble_basis="climatological" if fallback else "diffusion",
+        members=[
+            s.EnsembleMemberOut(
+                member_id=m.member_id,
+                track=_track_points(m.lead_hours, m.lats, m.lons, m.winds_kt),
+            )
+            for m in output.members
+        ],
+        has_fields=output.fields is not None,
+    )
+
+
+#: Units of each `GriddedFields` array, in the order the view lists them.
+FIELD_UNITS: dict[str, str] = {
+    "mslp": "hPa",
+    "z500": "m",
+    "u850": "m/s",
+    "v850": "m/s",
+    "u200": "m/s",
+    "v200": "m/s",
+    "rh700": "%",
+    "t700": "K",
+    "sst": "°C",
+    "ohc": "kJ/cm²",
+}
+
+
+def cycle_fields_out(
+    storm_id: str, cycle: str, fields, center_lat: float, center_lon: float,
+) -> s.CycleFields:
+    """A cycle's `GriddedFields` with grid coordinates (`schemas.CycleFields`)."""
+    import numpy as np
+
+    from ..data.real_gridded import crop_box_coords
+
+    grids = []
+    for name, units in FIELD_UNITS.items():
+        arr = np.asarray(getattr(fields, name), dtype=float)
+        finite = arr[np.isfinite(arr)]
+        lo = float(finite.min()) if finite.size else 0.0
+        hi = float(finite.max()) if finite.size else 0.0
+        grids.append(s.FieldGridOut(
+            name=name, units=units,
+            values=[[round(float(v), 2) if np.isfinite(v) else None for v in row] for row in arr],
+            min=round(lo, 2), max=round(hi, 2), constant=hi == lo,
+        ))
+    lats, lons = crop_box_coords(center_lat, center_lon, fields.mslp.shape)
+    return s.CycleFields(
+        storm_id=storm_id, cycle=cycle, valid_time=fields.valid_time,
+        nwp_lead_hours=int(getattr(fields, "nwp_lead_hours", 0)),
+        source=str(getattr(fields, "source", "") or ""),
+        lats=[round(v, 3) for v in lats], lons=[round(v, 3) for v in lons],
+        fields=grids,
+    )
+
+
+def satellite_image_out(
+    storm_id: str, cycle: str, channel: str, image, center_lat: float, center_lon: float,
+) -> s.SatelliteImage:
+    """A `data.real_goes.GoesImage` quantised to one byte a pixel."""
+    import base64
+
+    import numpy as np
+
+    from ..data.real_goes import DISPLAY_CHANNELS, DISPLAY_PIXEL_KM
+
+    values = np.asarray(image.values, dtype=float)
+    finite = np.isfinite(values)
+    lo = float(values[finite].min()) if finite.any() else 0.0
+    hi = float(values[finite].max()) if finite.any() else 0.0
+    span = hi - lo or 1.0
+    scaled = np.where(finite, np.round((values - lo) / span * 254.0), 255.0).astype(np.uint8)
+    return s.SatelliteImage(
+        storm_id=storm_id, cycle=cycle, satellite=image.satellite,
+        channel=channel, band=image.band, wavelength_um=DISPLAY_CHANNELS[channel][1],
+        scan_start=image.scan_start, center_lat=center_lat, center_lon=center_lon,
+        size=values.shape[0], pixel_km=DISPLAY_PIXEL_KM,
+        corners=[list(c) for c in getattr(image, "corners", ())],
+        min_k=lo, max_k=hi,  # unrounded: the bytes decode against exactly these
+        data_b64=base64.b64encode(scaled.tobytes()).decode("ascii"),
+    )
+
+
+def ensemble_calibration_out(report) -> s.LeadEnsembleCalibrationOut:
+    def r(v, nd=2):
+        return None if v is None else round(float(v), nd)
+
+    return s.LeadEnsembleCalibrationOut(
+        lead_hours=report.lead_hours, n_cases=report.n_cases,
+        track_spread_nm=r(report.track_spread_nm, 1), track_rmse_nm=r(report.track_rmse_nm, 1),
+        track_ratio=r(report.track_ratio, 3),
+        wind_spread_kt=r(report.wind_spread_kt, 1), wind_rmse_kt=r(report.wind_rmse_kt, 1),
+        wind_ratio=r(report.wind_ratio, 3),
+        wind_rank_histogram=list(report.wind_rank_histogram),
+    )

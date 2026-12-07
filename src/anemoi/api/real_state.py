@@ -308,6 +308,8 @@ class RealState:
             "GDAS_CACHE_DIR", str(Path.home() / "gdas_cache"),
         )
         self._lock = threading.Lock()
+        #: GOES images fetched this process, by (storm, cycle, channel).
+        self._satellite_images: dict[tuple[str, str, str], schemas.SatelliteImage] = {}
         #: One run per (storm, label) at a time (#212, `api.cycle_policy`).
         self._in_flight = InFlight()
         #: Why the most recent real deterministic_fn attempt degraded to
@@ -825,6 +827,7 @@ class RealState:
                 "nwp": nwp,
                 **provenance.summary(),
             },
+            fields=nwp_fields,
         )
         with self._lock:
             storm.cycles[output.label] = output
@@ -841,8 +844,21 @@ class RealState:
         self._record_skew_sample(storm, fix, output)
         self._persist_cycle(storm_id, output)
         self._persist_inputs(storm, output, fields.get("fields"))
+        self._persist_analysis(storm_id, output)
         self._persist_drift_live()
         return output
+
+    def _persist_analysis(self, storm_id: str, output: CycleOutput) -> None:
+        """Best-effort durable copy of the signed-in analysis view, so it
+        survives a restart the same way the served cycle does."""
+        from . import convert
+        from .cycle_store import save_cycle_analysis
+
+        try:
+            analysis = convert.cycle_analysis_out(storm_id, output)
+            save_cycle_analysis(self._checkpoint_store, analysis)
+        except Exception:  # noqa: BLE001 - best-effort, never fail a cycle over this
+            pass
 
     def _persist_inputs(self, storm: RealStormState, output: CycleOutput, fields) -> None:
         """Best-effort durable record of what this cycle ran on (#214,
@@ -945,6 +961,93 @@ class RealState:
             return storm.cycles[cycle]
         except KeyError as exc:
             raise LookupError(f"cycle {cycle!r} has not been run for {storm_id!r}") from exc
+
+    def get_cycle_analysis(self, storm_id: str, cycle: str) -> schemas.CycleAnalysis:
+        """The signed-in analysis view (`schemas.CycleAnalysis`): built from
+        the cycle when this process ran it, else read from storage.
+        `LookupError` when the cycle doesn't exist or predates it."""
+        from . import convert
+        from .cycle_store import load_cycle_analysis
+
+        output = self.get_cycle(storm_id, cycle)
+        if not isinstance(output, schemas.CycleResult):
+            return convert.cycle_analysis_out(storm_id, output)
+        try:
+            stored = load_cycle_analysis(self._checkpoint_store, storm_id, cycle)
+        except Exception as exc:  # noqa: BLE001 - unreadable reads as missing
+            raise LookupError(f"no analysis stored for {storm_id} {cycle}") from exc
+        if stored is None:
+            raise LookupError(f"{storm_id} {cycle} was run before its analysis was kept")
+        return stored
+
+    def get_cycle_fields(self, storm_id: str, cycle: str) -> schemas.CycleFields:
+        """The gridded fields this cycle's models read (`schemas.CycleFields`).
+        `LookupError` when the cycle had none."""
+        from . import convert
+        from .cycle_store import load_cycle_fields
+
+        output = self.get_cycle(storm_id, cycle)
+        if isinstance(output, schemas.CycleResult):
+            if output.provenance is None:
+                raise LookupError(f"{storm_id} {cycle} has no recorded inputs")
+            try:
+                fields = load_cycle_fields(self._checkpoint_store, output)
+            except Exception as exc:  # noqa: BLE001 - unreadable reads as missing
+                raise LookupError(f"no fields stored for {storm_id} {cycle}") from exc
+            center = output.provenance.fix
+        else:
+            fields = output.fields
+            center = (output.provenance or {}).get("fix")
+        if fields is None or center is None:
+            raise LookupError(f"{storm_id} {cycle} had no gridded fields")
+        return convert.cycle_fields_out(storm_id, cycle, fields, center.lat, center.lon)
+
+    def get_cycle_satellite(
+        self, storm_id: str, cycle: str, channel: str,
+    ) -> schemas.SatelliteImage:
+        """One GOES infrared band around the cycle's fix
+        (`schemas.SatelliteImage`): from this process's memory, else the
+        store, else fetched from NOAA's archive and stored. `LookupError`
+        when the cycle has no fix or no scan could be read."""
+        from ..data import real_goes
+        from ..data.atcf import storm_basin
+        from . import convert
+        from .cycle_store import load_satellite_image, save_satellite_image
+
+        key = (storm_id, cycle, channel)
+        with self._lock:
+            cached = self._satellite_images.get(key)
+        if cached is not None:
+            return cached
+        output = self.get_cycle(storm_id, cycle)
+        if isinstance(output, schemas.CycleResult):
+            fix = output.provenance.fix if output.provenance else None
+        else:
+            fix = (output.provenance or {}).get("fix")
+        if fix is None:
+            raise LookupError(f"{storm_id} {cycle} has no recorded fix to centre an image on")
+
+        image = None
+        try:
+            image = load_satellite_image(self._checkpoint_store, storm_id, cycle, channel)
+        except Exception:  # noqa: BLE001 - no store, or unreadable: fetch instead
+            image = None
+        if image is None:
+            satellite = real_goes.satellite_for(storm_basin(storm_id), fix.valid_time)
+            try:
+                goes = real_goes.fetch_goes_image(
+                    fix.valid_time, fix.lat, fix.lon, channel=channel, satellite=satellite,
+                )
+            except Exception as exc:  # noqa: BLE001 - no scan, off the disk, network
+                raise LookupError(f"no GOES {channel} image for {storm_id} {cycle}: {exc}") from exc
+            image = convert.satellite_image_out(storm_id, cycle, channel, goes, fix.lat, fix.lon)
+            try:
+                save_satellite_image(self._checkpoint_store, image)
+            except Exception:  # noqa: BLE001 - best-effort; refetched after a restart
+                pass
+        with self._lock:
+            self._satellite_images[key] = image
+        return image
 
     # ---- monitoring: drift & skew ---------------------------------------
     #
@@ -1141,6 +1244,14 @@ class RealState:
         from ..monitoring.calibration_audit import calibrate_products
 
         return calibrate_products(self._get_calibration_samples())
+
+    def ensemble_calibration_report(self):
+        """Spread-skill and rank histograms per lead
+        (`monitoring.calibration_audit.calibrate_ensemble`) over the same
+        audited corpus; empty until a cycle that kept its members resolves."""
+        from ..monitoring.calibration_audit import calibrate_ensemble
+
+        return calibrate_ensemble(self._get_calibration_samples())
 
     def pending_retrain_jobs(self) -> list[RetrainJob]:
         """Real retraining triggers (§5.5), now genuinely detecting two

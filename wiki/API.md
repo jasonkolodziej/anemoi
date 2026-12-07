@@ -125,6 +125,9 @@ The list names these uses, not every reader: fusion also reads `besttrack_workin
 | GET | `/storms/{id}` | Storm detail: latest fix, full history, cycles already run |
 | POST | `/storms/{id}/cycles` | Runs one forecast cycle — the only mutating route in v1; see **Who may run a cycle** below |
 | GET | `/storms/{id}/cycles/{cycle}` | Retrieves a previously run cycle; `404` if it hasn't been run |
+| GET | `/storms/{id}/cycles/{cycle}/analysis` | Model internals the served products summarise or leave out (`CycleAnalysis`): every ensemble member's track, whether they came from Skiron or the climatological fallback (`ensemble_basis`), the weight fusion gave each model at each lead (`fusion_weights_by_lead`; flat rows for the inverse-error fallback, empty for the synthetic one), the environment vector, and whether `/fields` has a grid. `404` for a cycle run before it was kept. Signed-in only |
+| GET | `/storms/{id}/cycles/{cycle}/fields` | The storm-centred 0.25° gridded fields the models read (`CycleFields`): ten grids with units, min/max and a `constant` flag for placeholders (GFS carries no SST or ocean heat content), plus grid-point latitudes and longitudes. `404` when the cycle had none (demo cycles never do). Signed-in only |
+| GET | `/storms/{id}/cycles/{cycle}/satellite?channel=ir` | GOES infrared (`ir`, band 14, 11.2 µm) or water vapour (`wv`, band 9, 6.9 µm) around the cycle's fix, 256 px a side (`SatelliteImage`): one byte a pixel over `min_k..max_k`, `255` for quality-rejected pixels, and the four corners in lon/lat from the scan's projection. The satellite is the one operational over the basin at that time (GOES-East G16 → G19 from 2025-04-07, GOES-West G17 → G18 from 2023-01-04). Fetched from NOAA on first read (a few seconds), then stored. Imagery only: no model reads GOES yet. Signed-in only |
 
 **Who may run a cycle** (real deployment; [Decision Log #49](Decision-Log#49-anyone-signed-in-could-overwrite-the-official-forecast-212--security-bugfix)). A cycle label is one shared forecast, so `RealState` enforces `api.cycle_policy`:
 
@@ -160,7 +163,7 @@ A signed-in caller can send `Cache-Control: no-cache` when a read must reflect a
 | GET | `/registry/pins/active` | The currently pinned model set (§5.7) — `null` if nothing's pinned |
 | GET | `/registry/{model}/architecture?version=N` | What a version is made of: built from its `arch_params` tag, one input of the shape training feeds it, every module's output shape and parameter count (`models.architecture`). Defaults to the version the active pin serves, else production, else the newest; `defaults: true` when the version predates `arch_params` and the builder's defaults were used. Signed-in only (below). Drawn by the console's **Develop → Architecture** page |
 
-**Who may read** (real deployment, enforced by anemoi-api-real's Worker, `docker/api/src/routing.ts`). Reads are open, except the ones only the console's Develop pages make, which need a signed-in caller or an API key and return `401` otherwise: `/registry/{model}/architecture`, `/retraining/*`, `/monitoring/drift[/{model}]`, `/monitoring/calibration` and `/sources`. The registry listing, the active pin and `/monitoring/skew` stay open: the public storm page reads them.
+**Who may read** (real deployment, enforced by anemoi-api-real's Worker, `docker/api/src/routing.ts`). Reads are open, except the ones only the console's Develop pages make, which need a signed-in caller or an API key and return `401` otherwise: `/registry/{model}/architecture`, `/retraining/*`, `/monitoring/drift[/{model}]`, `/monitoring/calibration`, `/monitoring/ensemble-calibration`, `/sources`, and a cycle's `/analysis`, `/fields` and `/satellite`. The registry listing, the active pin and `/monitoring/skew` stay open: the public storm page reads them.
 
 ### Monitoring
 
@@ -170,6 +173,7 @@ A signed-in caller can send `Cache-Control: no-cache` when a read must reflect a
 | GET | `/monitoring/drift/{model}` | Scoped to one model |
 | GET | `/monitoring/skew?lead_hours=48` | The ERA5T-vs-operational paired audit (§4.6.3) |
 | GET | `/monitoring/calibration` | Served cone/intensity-band containment per (lead, product) — was what we actually served right, once truth arrived ([Monitoring](Monitoring#calibration-audit)) |
+| GET | `/monitoring/ensemble-calibration` | Spread-skill ratios (track and intensity) and the intensity rank histogram per lead, from audited cycles that kept their members ([Monitoring](Monitoring#ensemble-calibration)). Empty until one has |
 
 ### Retraining
 

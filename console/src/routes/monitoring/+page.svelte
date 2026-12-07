@@ -1,12 +1,20 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { getDriftAll, getSkew, getCalibration } from "#lib/api/endpoints.ts";
+  import {
+    getDriftAll,
+    getSkew,
+    getCalibration,
+    getEnsembleCalibration,
+  } from "#lib/api/endpoints.ts";
   import { errorDetail, notifyError } from "#lib/notify.ts";
   import type {
     DriftReportOut,
     SkewReportOut,
     LeadCalibrationOut,
+    LeadEnsembleCalibrationOut,
   } from "#lib/api/types.ts";
+  import SpreadSkillChart from "#lib/components/anemoi/SpreadSkillChart.svelte";
+  import RankHistograms from "#lib/components/anemoi/RankHistograms.svelte";
   import {
     Card,
     CardContent,
@@ -22,11 +30,18 @@
   let drift = $state<DriftReportOut[] | null>(null);
   let skew = $state<SkewReportOut | null>(null);
   let calibration = $state<LeadCalibrationOut[] | null>(null);
+  let ensembleCalibration = $state<LeadEnsembleCalibrationOut[] | null>(null);
   let error = $state<string | null>(null);
 
   async function load() {
     error = null;
     try {
+      // Loaded on its own: an API from before it existed (the console and
+      // the API deploy separately) leaves this chart empty, not the page.
+      getEnsembleCalibration().then(
+        (rows) => (ensembleCalibration = rows),
+        () => (ensembleCalibration = []),
+      );
       [drift, skew, calibration] = await Promise.all([
         getDriftAll(),
         getSkew(),
@@ -252,6 +267,45 @@
             contained the truth, once known -- dashed lines are each product's
             own nominal rate.
           </p>
+        {/if}
+      </CardContent>
+    </Card>
+
+    <Card class="mb-6">
+      <CardHeader>
+        <CardTitle>Ensemble calibration — spread-skill and rank histograms</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {#if ensembleCalibration === null}
+          <p class="text-sm text-text-faint">Loading ensemble calibration…</p>
+        {:else if ensembleCalibration.length === 0}
+          <p class="text-xs text-text-faint">
+            Nothing yet: these need a cycle's raw ensemble members, which are
+            kept for cycles run since the analysis view shipped, and that
+            cycle's leads to have verified against the storm's track.
+          </p>
+        {:else}
+          <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div>
+              <h3 class="mb-1 text-sm font-medium">Spread / RMSE by lead</h3>
+              <SpreadSkillChart rows={ensembleCalibration} />
+              <p class="mt-1 text-[11px] text-text-faint">
+                Members' spread against the ensemble mean's error. Near 1 (the
+                shaded 0.8–1.25 band) is consistent with calibration; below it
+                the ensemble is more confident than its errors justify.
+              </p>
+            </div>
+            <div>
+              <h3 class="mb-1 text-sm font-medium">Intensity rank histograms</h3>
+              <RankHistograms rows={ensembleCalibration} />
+              <p class="mt-1 text-[11px] text-text-faint">
+                Where the observed intensity fell among the members. Flat (the
+                dashed line) is consistent with calibration; a U is consistent
+                with an over-confident ensemble, but bias and observation error
+                make one too (Hamill 2001), so read it beside the ratio.
+              </p>
+            </div>
+          </div>
         {/if}
       </CardContent>
     </Card>

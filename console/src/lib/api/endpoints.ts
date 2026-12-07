@@ -2,14 +2,18 @@ import { apiFetch } from './client';
 import type {
 	ActivePin,
 	ArchitectureOut,
+	CycleAnalysis,
+	CycleFields,
 	CycleResult,
 	DriftReportOut,
 	HealthOut,
 	LeadCalibrationOut,
+	LeadEnsembleCalibrationOut,
 	ModelCatalog,
 	RegistryEntry,
 	RetrainJobOut,
 	RunCycleRequest,
+	SatelliteImage,
 	ScheduleOut,
 	SkewReportOut,
 	SourceOut,
@@ -41,6 +45,16 @@ export const runCycle = (stormId: string, body: RunCycleRequest) =>
 export const getCycle = (stormId: string, cycle: string) =>
 	apiFetch<CycleResult>(`/v1/storms/${stormId}/cycles/${cycle}`);
 
+/** Signed-in users only (anemoi-api-real's gate, docker/api/src/routing.ts). */
+export const getCycleAnalysis = (stormId: string, cycle: string) =>
+	apiFetch<CycleAnalysis>(`/v1/storms/${stormId}/cycles/${cycle}/analysis`);
+/** Signed-in users only. */
+export const getCycleFields = (stormId: string, cycle: string) =>
+	apiFetch<CycleFields>(`/v1/storms/${stormId}/cycles/${cycle}/fields`);
+/** Signed-in users only. The first read of each image fetches it from NOAA (seconds). */
+export const getCycleSatellite = (stormId: string, cycle: string, channel: 'ir' | 'wv' = 'ir') =>
+	apiFetch<SatelliteImage>(`/v1/storms/${stormId}/cycles/${cycle}/satellite`, { query: { channel } });
+
 export const listRegistry = () => apiFetch<RegistryEntry[]>('/v1/registry');
 export const getModelRegistry = (model: string) => apiFetch<RegistryEntry>(`/v1/registry/${model}`);
 export const getActivePin = () => apiFetch<ActivePin | null>('/v1/registry/pins/active');
@@ -53,5 +67,8 @@ export const getDrift = (model: string) => apiFetch<DriftReportOut>(`/v1/monitor
 export const getSkew = (leadHours = 48) =>
 	apiFetch<SkewReportOut>('/v1/monitoring/skew', { query: { lead_hours: leadHours } });
 export const getCalibration = () => apiFetch<LeadCalibrationOut[]>('/v1/monitoring/calibration');
+/** Signed-in users only. */
+export const getEnsembleCalibration = () =>
+	apiFetch<LeadEnsembleCalibrationOut[]>('/v1/monitoring/ensemble-calibration');
 
 export const getRetrainTriggers = () => apiFetch<RetrainJobOut[]>('/v1/retraining/triggers');

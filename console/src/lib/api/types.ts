@@ -347,3 +347,83 @@ export interface StreamMessage {
 	data?: CycleResult;
 	detail?: string;
 }
+
+/** Signed-in only (anemoi-api-real's gate): `GET .../cycles/{cycle}/analysis`. */
+export interface EnvFeatureOut {
+	name: string;
+	value: number;
+}
+
+export interface EnsembleMemberOut {
+	member_id: number;
+	track: TrackPointOut[];
+}
+
+export interface CycleAnalysis {
+	storm_id: string;
+	cycle: string;
+	lead_hours: number[];
+	fusion: string;
+	fusion_weights_by_lead: Record<string, number[]>;
+	env_features: EnvFeatureOut[];
+	ensemble_basis: 'diffusion' | 'climatological';
+	members: EnsembleMemberOut[];
+	has_fields: boolean;
+}
+
+export interface FieldGridOut {
+	name: string;
+	units: string;
+	/** (lats, lons), north row first; null where the source had no value. */
+	values: (number | null)[][];
+	min: number;
+	max: number;
+	/** A fixed placeholder, not a measurement. */
+	constant: boolean;
+}
+
+/** Signed-in only: `GET .../cycles/{cycle}/fields`. */
+export interface CycleFields {
+	storm_id: string;
+	cycle: string;
+	valid_time: string;
+	nwp_lead_hours: number;
+	source: string;
+	lats: number[];
+	lons: number[];
+	fields: FieldGridOut[];
+}
+
+/** Signed-in only: `GET .../cycles/{cycle}/satellite`. */
+export interface SatelliteImage {
+	storm_id: string;
+	cycle: string;
+	satellite: string;
+	channel: 'ir' | 'wv';
+	band: number;
+	wavelength_um: number;
+	scan_start: string;
+	center_lat: number;
+	center_lon: number;
+	size: number;
+	pixel_km: number;
+	/** [lon, lat] of the top-left, top-right, bottom-right, bottom-left pixels. */
+	corners: [number, number][];
+	min_k: number;
+	max_k: number;
+	/** size*size bytes: 0..254 linear over min_k..max_k, 255 = rejected pixel. */
+	data_b64: string;
+}
+
+/** Signed-in only: `GET /v1/monitoring/ensemble-calibration`. */
+export interface LeadEnsembleCalibrationOut {
+	lead_hours: number;
+	n_cases: number;
+	track_spread_nm: number | null;
+	track_rmse_nm: number | null;
+	track_ratio: number | null;
+	wind_spread_kt: number | null;
+	wind_rmse_kt: number | null;
+	wind_ratio: number | null;
+	wind_rank_histogram: number[];
+}

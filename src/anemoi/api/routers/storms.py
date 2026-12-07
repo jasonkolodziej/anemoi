@@ -10,6 +10,7 @@ route below is unchanged.
 from __future__ import annotations
 
 import os
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from fastapi.responses import JSONResponse
@@ -168,3 +169,39 @@ def get_cycle(storm_id: str, cycle: str, state=Depends(state_dependency)) -> sch
     except LookupError as exc:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
     return convert.cycle_result_out(storm_id, output)
+
+
+@router.get("/{storm_id}/cycles/{cycle}/analysis", response_model=schemas.CycleAnalysis)
+def get_cycle_analysis(
+    storm_id: str, cycle: str, state=Depends(state_dependency),
+) -> schemas.CycleAnalysis:
+    """Model internals for the console's signed-in analysis page: fusion
+    weights at each lead, the environment vector, every ensemble member."""
+    try:
+        return state.get_cycle_analysis(storm_id, cycle)
+    except LookupError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+
+
+@router.get("/{storm_id}/cycles/{cycle}/fields", response_model=schemas.CycleFields)
+def get_cycle_fields(
+    storm_id: str, cycle: str, state=Depends(state_dependency),
+) -> schemas.CycleFields:
+    """The storm-centred gridded fields the cycle's models read."""
+    try:
+        return state.get_cycle_fields(storm_id, cycle)
+    except LookupError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc
+
+
+@router.get("/{storm_id}/cycles/{cycle}/satellite", response_model=schemas.SatelliteImage)
+def get_cycle_satellite(
+    storm_id: str, cycle: str, channel: Literal["ir", "wv"] = "ir",
+    state=Depends(state_dependency),
+) -> schemas.SatelliteImage:
+    """GOES infrared (``ir``, band 14) or water vapour (``wv``, band 9)
+    around the cycle's fix. Imagery only: no model reads GOES yet."""
+    try:
+        return state.get_cycle_satellite(storm_id, cycle, channel)
+    except LookupError as exc:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, str(exc)) from exc

@@ -63,7 +63,8 @@ copies are ignored, so it can't pose as the scheduler or as an operator.
 error return its traceback.
 Which public routes need a signed-in console user is the Worker's decision
 (`routing.ts`); `/v1/monitoring/skew` stays public because the storm page
-reads it. `/v1` is
+reads it. A cycle's model internals (`/analysis`, `/fields`, `/satellite`)
+and `/v1/monitoring/ensemble-calibration` are signed-in only. `/v1` is
 a path prefix, not a header negotiation, matching how the rest of the system
 already treats a version as part of an identifier (MLflow experiment names,
 run tags) rather than metadata. A breaking response-shape change ships as
