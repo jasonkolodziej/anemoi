@@ -93,7 +93,7 @@ def test_comparisons_are_constant_time(monkeypatch):
 
     monkeypatch.setenv("ANEMOI_API_KEY", "k")
     monkeypatch.delenv("ANEMOI_INTERNAL_TOKEN", raising=False)
-    deps.require_api_key(x_anemoi_api_key="k", x_anemoi_internal_token=None)
+    deps.require_api_key(None, x_anemoi_api_key="k", x_anemoi_internal_token=None)
     assert calls
 
 
@@ -150,3 +150,46 @@ def test_the_catalog_sources_and_schedule_need_a_credential_once_one_is_set(clie
         assert c.get(path).status_code == 401, path
         assert c.get(path, headers={TOKEN: "tok"}).status_code == 200, path
     assert c.get("/v1/health").status_code == 200  # polled with no credential
+
+
+def _demo_from(address):
+    from anemoi.api.main import create_app
+
+    return TestClient(create_app(), client=(address, 40000))
+
+
+@pytest.mark.parametrize("address", ["203.0.113.7", "192.168.1.20", "2001:db8::1"])
+def test_the_demo_answers_only_this_machine_without_a_credential(client, monkeypatch, address):
+    """A demo server bound to a public interface must not run cycles (or
+    anything else) for whoever reaches it."""
+    c = _demo_from(address)
+    assert c.get("/v1/storms").status_code == 401
+    assert c.post("/v1/storms/AL012026/cycles", json={"cycle": "20260901_06Z"}).status_code == 401
+    assert c.get("/v1/health").status_code == 200
+    from starlette.websockets import WebSocketDisconnect
+
+    stream = "/v1/storms/AL012026/stream"
+    with pytest.raises(WebSocketDisconnect), c.websocket_connect(stream) as ws:
+        ws.receive_text()
+    monkeypatch.setenv("ANEMOI_API_KEY", "k")  # a key lets a remote caller in
+    assert _demo_from(address).get("/v1/storms", headers={KEY: "k"}).status_code == 200
+
+
+@pytest.mark.parametrize("address", ["127.0.0.1", "127.8.9.10", "::1", "::ffff:127.0.0.1"])
+def test_the_demo_stays_open_to_this_machine(client, address):
+    assert _demo_from(address).get("/v1/storms").status_code == 200
+
+
+def test_is_local_reads_the_peer_address_not_a_header():
+    from types import SimpleNamespace
+
+    from anemoi.api.deps import _is_local
+
+    def conn(host):
+        return SimpleNamespace(client=None if host is None else SimpleNamespace(host=host))
+
+    assert _is_local(conn(None))  # a Unix socket
+    assert _is_local(conn("testclient"))  # Starlette's in-process transport
+    assert _is_local(conn("::ffff:127.0.0.1"))
+    for remote in ("10.0.0.5", "0.0.0.0", "::", "localhost.evil.example", "not-an-ip"):
+        assert not _is_local(conn(remote)), remote

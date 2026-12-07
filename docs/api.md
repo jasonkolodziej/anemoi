@@ -44,8 +44,10 @@ Two credentials, both compared in constant time (`hmac.compare_digest`):
   header to every request it forwards to the container, after dropping any
   copy the caller sent (`docker/api/src/containerAuth.ts`).
 
-With neither variable set, the demo state (local development) leaves every
-route open. The real state (`ANEMOI_API_REAL_STATE`) fails closed instead:
+With neither variable set, the demo state (local development) answers only
+callers on the same machine (loopback or a Unix socket, read from the
+connection's peer address, not a header); anyone else gets 401, so a demo
+server bound to a public interface can't be driven remotely. The real state (`ANEMOI_API_REAL_STATE`) fails closed instead:
 every route except `/v1/health` refuses with 403 until one is set. Once
 either is set, every `/v1` route but `/v1/health` (storms, registry,
 monitoring, retraining, models, sources, schedule, the stream) accepts

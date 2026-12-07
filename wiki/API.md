@@ -33,7 +33,7 @@ with `ANEMOI_API_CORS_ORIGINS`. Auth is `X-Anemoi-Api-Key`, checked when
 `ANEMOI_INTERNAL_TOKEN` is set (the Worker sends it on everything it
 forwards). `/internal/*` takes only the internal token. With the real state
 and neither credential configured, everything but `/v1/health` refuses with
-403; the demo state stays open for local use. Details in
+403; the demo state answers only callers on the same machine. Details in
 [`docs/api.md`](../docs/api.md#authentication-and-versioning).
 
 `/docs` is FastAPI's stock Swagger UI, unstyled, unchanged. `/redoc` is a

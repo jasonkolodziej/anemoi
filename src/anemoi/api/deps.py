@@ -19,9 +19,11 @@ see docs/api.md ("Authentication and versioning").
 from __future__ import annotations
 
 import hmac
+import ipaddress
 import os
 
 from fastapi import Header, HTTPException, status
+from starlette.requests import HTTPConnection
 
 from .demo_state import DemoState, get_state
 
@@ -59,13 +61,41 @@ def _matches(given: str | None, expected: str) -> bool:
     return given is not None and hmac.compare_digest(given.encode(), expected.encode())
 
 
+#: Starlette's TestClient reports this as its peer: an in-process
+#: transport, never a network address (a real peer is always an IP).
+_IN_PROCESS_CLIENT = "testclient"
+
+
+def _is_local(conn: HTTPConnection) -> bool:
+    """Whether the caller is this machine. Read from the connection's own
+    peer address (not a header), so a remote caller can't claim it. No
+    address at all means a Unix socket, which is local by construction."""
+    if conn.client is None:
+        return True
+    host = conn.client.host
+    if host == _IN_PROCESS_CLIENT:
+        return True
+    try:
+        addr = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        addr = addr.ipv4_mapped
+    return addr.is_loopback
+
+
 def require_api_key(
+    conn: HTTPConnection,
     x_anemoi_api_key: str | None = Header(default=None),
     x_anemoi_internal_token: str | None = Header(default=None),
 ) -> None:
     """Every public route: the API key or the Worker's internal token.
-    Open with neither configured only in the demo state (local use); with
-    the real state it fails closed, like ``require_internal_caller``."""
+
+    With neither configured: the real state fails closed (403), like
+    ``require_internal_caller``; the demo state answers only callers on
+    this machine (local development), so a demo server bound to a public
+    interface can't be driven -- cycle runs included -- by anyone who
+    reaches it (401)."""
     expected = os.environ.get("ANEMOI_API_KEY") or None
     token = _internal_token()
     if expected is None and token is None:
@@ -74,7 +104,12 @@ def require_api_key(
                 status.HTTP_403_FORBIDDEN,
                 "the real API needs ANEMOI_INTERNAL_TOKEN or ANEMOI_API_KEY set",
             )
-        return  # auth disabled for local/demo use
+        if _is_local(conn):
+            return  # local development against the demo state
+        raise HTTPException(
+            status.HTTP_401_UNAUTHORIZED,
+            "the demo API answers only this machine unless ANEMOI_API_KEY is set",
+        )
     if token is not None and _matches(x_anemoi_internal_token, token):
         return
     if expected is not None and _matches(x_anemoi_api_key, expected):
