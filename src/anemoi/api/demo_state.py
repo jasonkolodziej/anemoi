@@ -12,8 +12,10 @@ on it only through the functions below, not on synthetic details directly.
 
 from __future__ import annotations
 
+import os
 import random
 import string
+import tempfile
 import threading
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
@@ -74,6 +76,26 @@ class StormState:
         return True
 
 
+DEMO_ROOT_ENV = "ANEMOI_DEMO_ROOT"
+
+
+def _demo_root() -> Path:
+    """Where the demo keeps its scratch registry: ``ANEMOI_DEMO_ROOT`` if
+    set, else ``.anemoi-api-demo`` in the working directory, else -- when
+    that can't be created, as in the API image, whose unprivileged user
+    can't write to ``/app`` -- a fresh temporary directory. Nothing in it
+    outlives the process that matters, so any writable place will do."""
+    explicit = os.environ.get(DEMO_ROOT_ENV)
+    if explicit:
+        return Path(explicit)
+    local = Path.cwd() / ".anemoi-api-demo"
+    try:
+        local.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return Path(tempfile.mkdtemp(prefix="anemoi-api-demo-"))
+    return local
+
+
 class DemoState:
     """One process-lifetime instance of everything the API serves.
 
@@ -85,7 +107,7 @@ class DemoState:
     def __init__(self, *, seed: int = 20260806, root: Path | None = None) -> None:
         self._lock = threading.Lock()
         self._rng_seed = seed
-        self.root = root or Path.cwd() / ".anemoi-api-demo"
+        self.root = root or _demo_root()
         self.root.mkdir(parents=True, exist_ok=True)
         self.registry = ModelRegistry(self.root / "registry")
         self._seed_storms()

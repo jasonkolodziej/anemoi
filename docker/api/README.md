@@ -277,13 +277,37 @@ nothing refreshes them. Cycle results are stored once and kept 90 days.
 
 ```bash
 docker build -f docker/multistage.Dockerfile --target api -t anemoi-api-real:spike .
-docker run --rm -p 8080:8080 \
+docker run --rm -p 8080:8080 -e ANEMOI_API_KEY=local-key \
   -e S3_ARTIFACT_API_ENDPOINT=... -e S3_ARTIFACT_BUCKET=... \
   -e S3_ARTIFACT_ACCESS_KEYID=... -e S3_ARTIFACT_SECRET_ACCESS_KEY=... \
   anemoi-api-real:spike
 curl http://127.0.0.1:8080/v1/health
-curl http://127.0.0.1:8080/v1/storms   # real HURDAT2 storms, baked into the image
+curl -H 'X-Anemoi-Api-Key: local-key' http://127.0.0.1:8080/v1/storms   # real HURDAT2 storms, baked into the image
 ```
+
+The real API fails closed: with neither `ANEMOI_API_KEY` nor
+`ANEMOI_INTERNAL_TOKEN` set, everything but `/v1/health` answers 403
+(`docs/api.md`, "Authentication and versioning").
+
+**Demo mode** (synthetic storms, no R2, no models) runs from the same image
+with the real state switched off:
+
+```bash
+docker run --rm -p 8080:8080 \
+  -e ANEMOI_API_REAL_STATE= -e ANEMOI_REQUIRE_CALLER= -e ANEMOI_API_KEY=local-key \
+  anemoi-api-real:spike
+curl -H 'X-Anemoi-Api-Key: local-key' http://127.0.0.1:8080/v1/storms
+```
+
+- `ANEMOI_API_KEY`: without a credential the demo answers only callers on
+  its own machine, and through a port mapping requests come from Docker's
+  network, not loopback.
+- `ANEMOI_REQUIRE_CALLER=` (empty): the image requires a signed-in user on a
+  manual cycle run, which only the Worker can vouch for. Cleared, an API-key
+  caller can run demo cycles.
+- The demo keeps its scratch registry in `.anemoi-api-demo` in the working
+  directory, or a temporary directory where that isn't writable (the image's
+  `/app`). `ANEMOI_DEMO_ROOT` sets it explicitly.
 
 `HURDAT2_PATH` needs no override here -- the image fetches the real
 archive at build time and sets it via `ENV` (see the Dockerfile). Pass
